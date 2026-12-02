@@ -109,7 +109,7 @@ describe("completion of monitor subcommands", () => {
     try {
       const file = join(dir, "octen.zsh");
       writeFileSync(file, script);
-      const r = spawnSync("zsh", ["-f", "-c", `source ${file}; COMP_WORDS=(octen monitor ""); COMP_CWORD=2; COMP_LINE="octen monitor "; COMP_POINT=14; _octen; print -r -- ok`], { encoding: "utf8" });
+      const r = spawnSync("zsh", ["-f", "-c", `source ${file}; COMP_WORDS=(octen monitor ""); COMP_CWORD=2; COMP_LINE="octen monitor "; COMP_POINT=14; _octen; print -r -- ok`], { encoding: "utf8", env: { ...process.env, HOME: dir, ZDOTDIR: dir } });
       expect(r.stderr).toBe("");
       expect(r.stdout).toContain("ok");
     } finally {

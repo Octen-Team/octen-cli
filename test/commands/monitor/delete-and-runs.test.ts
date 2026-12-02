@@ -308,10 +308,32 @@ describe("round 11 fixes", () => {
   });
 
   it("explains how to recover the secret when a webhook URL update has an unknown outcome", async () => {
-    fetchSpy.mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    fetchSpy
+      .mockResolvedValueOnce(respond(withId(fixture("get"), "m1")))
+      .mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
     const err = await run(["update", "m1", "--webhook", "https://example.com/h"]).catch((e) => e);
     expect(err.message).toMatch(/newly added/i);
     expect(err.message).toMatch(/--rotate-secret/);
     expect(calls(fetchSpy).filter((c) => c.method === "PATCH")).toHaveLength(1);
+  });
+
+  it("fails when update --webhook adds the first webhook and the reply has no secret", async () => {
+    const reply = withId(fixture("update_add_webhook"), "m1");
+    delete reply.data.webhook.secret;
+    fetchSpy.mockResolvedValueOnce(respond(withId(fixture("get"), "m1"))).mockResolvedValueOnce(respond(reply));
+    const err = await run(["update", "m1", "--webhook", "https://example.com/h"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toMatch(/--rotate-secret/);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "PATCH"]);
+  });
+
+  it("accepts a URL change of an existing webhook without a secret in the reply", async () => {
+    const before = withId(fixture("get"), "m1");
+    before.data.webhook = { url: "https://example.com/old" };
+    const reply = withId(fixture("update_add_webhook"), "m1");
+    delete reply.data.webhook.secret;
+    fetchSpy.mockResolvedValueOnce(respond(before)).mockResolvedValueOnce(respond(reply));
+    await run(["update", "m1", "--webhook", "https://example.com/h", "--json"]);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "PATCH"]);
   });
 });

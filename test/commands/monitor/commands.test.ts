@@ -147,6 +147,11 @@ describe("monitor update", () => {
     const update = makeProgram().commands.find((c) => c.name() === "monitor")!.commands.find((c) => c.name() === "update")!;
     expect(update.helpInformation()).toMatch(/--metadata[\s\S]*replac/i);
   });
+
+  it("says in its help that --email on update replaces the recipients", () => {
+    const update = makeProgram().commands.find((c) => c.name() === "monitor")!.commands.find((c) => c.name() === "update")!;
+    expect(update.helpInformation()).toMatch(/--email[^\n]*\n?[^-]*replaces/i);
+  });
 });
 
 describe("monitor pause and resume", () => {

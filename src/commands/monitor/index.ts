@@ -73,7 +73,7 @@ function addSettingOptions(cmd: Command, update: boolean): Command {
     .option("--cron <expr>", "cron schedule instead of --interval, runs at least 5 minutes apart")
     .option("--timezone <tz>", "IANA time zone for --cron (default UTC)")
     .option("--webhook <url>", "https URL to push events to")
-    .option("--email <address>", "email address for notifications, repeatable", collect)
+    .option("--email <address>", update ? "email address, repeatable; replaces all existing recipients" : "email address for notifications, repeatable", collect)
     .option(
       "--metadata <key=value>",
       update ? "key=value pair, repeatable; replaces all existing metadata" : "key=value pair, repeatable",
@@ -137,12 +137,15 @@ export function registerMonitor(program: Command): void {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
       let type: MonitorType | undefined;
-      if (needsTypeLookup(opts)) {
-        const current = await call(false, () => client.monitors.get(id));
-        type = (current as any)?.data?.type;
+      let current: any;
+      // Only a newly added webhook returns its secret, so a URL update needs to know whether one exists.
+      if (needsTypeLookup(opts) || opts.webhook !== undefined) {
+        current = await call(false, () => client.monitors.get(id));
+        type = current?.data?.type;
       }
       const params = buildUpdateParams(opts, type);
       const rotating = Boolean((params as any).webhook?.rotate_secret);
+      const adding = Boolean((params as any).webhook?.url) && current !== undefined && !current?.data?.webhook?.url;
       // A rotation cannot be read back (no endpoint returns the secret), so an unknown outcome needs its own advice.
       const rotationCheck =
         "The rotation may already have happened and the old secret may already be invalid; no endpoint returns the secret, " +
@@ -153,6 +156,7 @@ export function registerMonitor(program: Command): void {
       const advice = rotating ? rotationCheck : (params as any).webhook?.url ? urlCheck : undefined;
       const updated = written(await call(true, () => client.monitors.update(id, params), advice), "monitor_id", advice, id);
       if (rotating && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret", rotationCheck);
+      if (adding && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret", urlCheck);
       output(g, updated, renderMonitor);
     });
 
