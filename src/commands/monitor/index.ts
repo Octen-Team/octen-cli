@@ -151,7 +151,11 @@ export function registerMonitor(program: Command): void {
       }
       const client = makeMonitorClient(g);
       if (!opts.yes) {
-        const m: any = (await call(false, () => client.monitors.get(id)))?.data ?? {};
+        const m: any = (await call(false, () => client.monitors.get(id)))?.data;
+        // The prompt must describe the monitor that will be deleted.
+        if (!m || m.monitor_id !== id) {
+          throw new OctenValidationError(`not deleting: the lookup did not return monitor ${id}`);
+        }
         const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
         const question = printableLine(`Delete monitor "${m.name}" (${m.monitor_id}, ${m.type}: ${what})? This cannot be undone. [y/N] `);
         if (!(await confirm(question))) throw new OctenCancelledError();

@@ -72,6 +72,13 @@ describe("completion of monitor subcommands", () => {
     expect(bashComplete(["octen", "extract", "--que"], ["octen", "extract", "--que"], "octen extract \\\n--que")).toEqual(["--query"]);
   });
 
+  it.skipIf(!hasBash)("bash completes the current word right after a line continuation", () => {
+    // Interactive bash keeps the backslash-newline in the current COMP_WORDS entry.
+    expect(
+      bashComplete(["octen", "monitor", "delete", "--y"], ["octen", "monitor", "delete", "\\\n--y"], "octen monitor delete \\\n--y"),
+    ).toEqual(["--yes"]);
+  });
+
   it.skipIf(!hasBash)("bash finds a subcommand that is on a continued line", () => {
     expect(
       bashComplete(["octen", "monitor", "delete", "--y"], ["octen", "monitor", "delete", "--y"], "octen monitor \\\ndelete --y"),

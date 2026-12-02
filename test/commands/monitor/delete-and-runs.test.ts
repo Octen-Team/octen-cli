@@ -45,6 +45,7 @@ describe("monitor delete", () => {
   it("shows the monitor and does not delete when the answer is no", async () => {
     setTTY(true);
     const get = fixture("get");
+    get.data.monitor_id = "m1";
     fetchSpy.mockImplementation(async () => respond(get));
     confirmMock.mockResolvedValue(false);
     const err = await run(["delete", "m1"]).catch((e) => e);
@@ -57,6 +58,7 @@ describe("monitor delete", () => {
   it("deletes after a yes, and the question names the monitor", async () => {
     setTTY(true);
     const get = fixture("get");
+    get.data.monitor_id = "m1";
     fetchSpy.mockResolvedValueOnce(respond(get)).mockResolvedValueOnce(respond(fixture("delete")));
     confirmMock.mockResolvedValue(true);
     await run(["delete", "m1", "--json"]);
@@ -162,5 +164,26 @@ describe("review fixes", () => {
     await run(["events", "m1", "--pretty"]);
     expect(out).not.toContain("\u001b[2J");
     expect(out).toContain("evil");
+  });
+});
+
+describe("delete lookup must identify the monitor", () => {
+  it("refuses when the lookup returns another monitor, without asking or deleting", async () => {
+    setTTY(true);
+    const other = fixture("get");
+    other.data.monitor_id = "mon_SOMETHINGELSE";
+    fetchSpy.mockImplementation(async () => respond(other));
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenValidationError);
+    expect(confirmMock).not.toHaveBeenCalled();
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET"]);
+  });
+  it("refuses when the lookup returns no monitor data", async () => {
+    setTTY(true);
+    fetchSpy.mockImplementation(async () => respond({ code: 0, msg: "success", request_id: "r", data: {} }));
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeDefined();
+    expect(confirmMock).not.toHaveBeenCalled();
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET"]);
   });
 });

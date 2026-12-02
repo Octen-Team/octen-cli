@@ -25,7 +25,10 @@ let id = "";
 let deleted = false;
 
 afterAll(() => {
-  if (id && !deleted) cli("delete", id, "--yes");
+  if (!id || deleted) return;
+  const r = cli("delete", id, "--yes");
+  // A billed monitor left on a shared account must be visible in the output.
+  if (r.code !== 0 && !r.err.includes("404101")) console.error(`cleanup failed for ${id}: ${r.err}`);
 });
 
 describe.skipIf(!enabled)("live: octen monitor", () => {

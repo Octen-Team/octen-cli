@@ -90,6 +90,7 @@ function bashFunction(model: CompletionModel, lineScan = true): string {
   sub2=""
   skip=0
   # COMP_WORDS also splits at = and :, so find the commands in the line split at spaces only.
+  cur="\${cur//\\\\$'\\n'/}"
   line="\${COMP_LINE:0:COMP_POINT}"
   line="\${line//\\\\$'\\n'/ }"
   line="\${line//$'\\n'/ }"
