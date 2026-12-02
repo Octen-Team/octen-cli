@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "commander";
@@ -76,6 +76,20 @@ describe("completion of monitor subcommands", () => {
       expect(fn).toMatch(/create\)[^;]*--include-domains/);
     } finally {
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("the zsh eval script runs in zsh without errors", () => {
+    const script = buildCompletionScript(program(), "zsh");
+    const dir = mkdtempSync(join(tmpdir(), "octen-zsh-eval-"));
+    try {
+      const file = join(dir, "octen.zsh");
+      writeFileSync(file, script);
+      const r = spawnSync("zsh", ["-f", "-c", `source ${file}; COMP_WORDS=(octen monitor ""); COMP_CWORD=2; COMP_LINE="octen monitor "; COMP_POINT=14; _octen; print -r -- ok`], { encoding: "utf8" });
+      expect(r.stderr).toBe("");
+      expect(r.stdout).toContain("ok");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

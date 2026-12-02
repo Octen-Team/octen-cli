@@ -72,7 +72,9 @@ function caseBranches(model: CompletionModel, sub2: string): string {
  * The shared bash `_octen` completion function, reused verbatim by the zsh
  * script (via bashcompinit). Returns the full function plus `complete` line.
  */
-function bashFunction(model: CompletionModel): string {
+// `lineScan` is bash only: COMP_WORDS there also splits at = and :, and the zsh eval
+// script reuses this function, where neither the substring nor `read -a` works.
+function bashFunction(model: CompletionModel, lineScan = true): string {
   const subs = model.subcommands.join(" ");
   const globals = model.globalFlags.join(" ");
 
@@ -80,8 +82,8 @@ function bashFunction(model: CompletionModel): string {
   const branches = caseBranches(model, '"$sub2"');
   const valueFlags = model.globalValueFlags.length ? `      ${model.globalValueFlags.join("|")}) skip=1 ;;\n` : "";
 
-  return `_octen() {
-  local cur sub sub2 i opts skip line n
+  const scan = lineScan
+    ? `  local cur sub sub2 i opts skip line n
   local -a words
   cur="\${COMP_WORDS[COMP_CWORD]}"
   sub=""
@@ -89,10 +91,21 @@ function bashFunction(model: CompletionModel): string {
   skip=0
   # COMP_WORDS also splits at = and :, so find the commands in the line split at spaces only.
   line="\${COMP_LINE:0:COMP_POINT}"
-  read -ra words <<< "$line"
+  IFS=' ' read -ra words <<< "$line"
   n=\${#words[@]}
   [[ -z "$line" || "$line" == *" " ]] && n=$((n+1))
-  for (( i=1; i < n-1; i++ )); do
+  for (( i=1; i < n-1; i++ )); do`
+    : `  local cur sub sub2 i opts skip
+  local -a words
+  cur="\${COMP_WORDS[COMP_CWORD]}"
+  sub=""
+  sub2=""
+  skip=0
+  words=("\${COMP_WORDS[@]}")
+  for (( i=1; i < COMP_CWORD; i++ )); do`;
+
+  return `_octen() {
+${scan}
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "\${words[i]}" in
 ${valueFlags}      -*) ;;
@@ -132,7 +145,7 @@ function zshScript(model: CompletionModel): string {
     "fi",
     "autoload -Uz bashcompinit && bashcompinit",
   ].join("\n");
-  return `${preamble}\n${bashFunction(model)}\n`;
+  return `${preamble}\n${bashFunction(model, false)}\n`;
 }
 
 /** Strip leading dashes for fish's `-l`/`-s` which want bare names. */

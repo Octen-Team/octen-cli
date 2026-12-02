@@ -65,3 +65,14 @@ describe("annotateMonitorError, unreadable success", () => {
     expect((annotateMonitorError(err2, false) as Error).message).not.toMatch(/may already have taken effect/);
   });
 });
+
+describe("annotateMonitorError, 2xx with a business code", () => {
+  it("does not warn when a 200 carries an error code, since the write was not applied", () => {
+    const err = new OctenAPIError({ status: 200, code: 409103, requestId: "req_1", body: null, message: "Monitor is paused" });
+    expect((annotateMonitorError(err, true) as Error).message).not.toMatch(/may already have taken effect/);
+  });
+  it("does not warn on a 4xx without a code", () => {
+    const err = new OctenAPIError({ status: 404, code: null, requestId: null, body: null, message: "Not found" });
+    expect((annotateMonitorError(err, true) as Error).message).not.toMatch(/may already have taken effect/);
+  });
+});
