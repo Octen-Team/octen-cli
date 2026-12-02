@@ -18,10 +18,8 @@ const HINTS: Record<number, string> = {
 const MAY_HAVE_APPLIED =
   "The request may already have taken effect; check with `octen monitor list` or `octen monitor get` before retrying.";
 
-/**
- * Add the server code and a hint to an SDK error, in place, so its class (and exit code) is kept.
- * `write` marks create, update, pause, resume, delete and trigger, which the SDK does not retry once sent.
- */
+// Adds the server code and a hint to an SDK error in place, so its class (and exit code) is kept.
+// `write` marks calls the SDK does not retry once sent (create, update, pause, resume, delete, trigger).
 export function annotateMonitorError(err: unknown, write: boolean): unknown {
   if (!(err instanceof OctenError)) return err;
   const lines = [err.message];

@@ -46,11 +46,8 @@ function buildModel(program: Command): CompletionModel {
   return { subcommands, globalFlags, subFlags, groups };
 }
 
-/**
- * The `case` branches shared by the bash function and the native zsh file. A group
- * nests a second `case` on the next word (`$sub2`): its subcommands until one is typed,
- * then that subcommand's flags.
- */
+// `case` branches shared by the bash function and the native zsh file. A group nests a
+// second `case` on the next word: its subcommands until one is typed, then that one's flags.
 function caseBranches(model: CompletionModel, sub2: string): string {
   return model.subcommands
     .map((sub) => {

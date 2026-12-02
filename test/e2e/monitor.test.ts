@@ -1,8 +1,6 @@
-/**
- * LIVE end-to-end test of `octen monitor` against the real API, through the built CLI (dist/cli.js).
- * Creates a billed monitor on a possibly shared account, so it needs OCTEN_API_KEY and OCTEN_LIVE_MONITOR=1.
- * Run `npm run build` first. It deletes only the monitor it created.
- */
+// LIVE test of `octen monitor` through the built CLI (run `npm run build` first). It creates a billed
+// monitor on a possibly shared account, so it needs OCTEN_API_KEY and OCTEN_LIVE_MONITOR=1,
+// and deletes only the monitor it created.
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
