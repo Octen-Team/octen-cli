@@ -88,7 +88,8 @@ function runLine(r: any): string {
   // items_notified counts events generated (changes that met the condition), not deliveries.
   const counts = `${t(r.items_total ?? 0)} checked, ${t(r.items_changed ?? 0)} new or changed, ${t(r.items_notified ?? 0)} events`;
   const when = r.started_at ?? r.scheduled_at ?? "";
-  return `${pc.bold(t(r.run_id))}  ${t(r.status)}${r.kind ? ` · ${t(r.kind)}` : ""}  ${pc.dim(t(when))}\n  ${counts}`;
+  const why = [r.skip_reason && `skipped: ${t(r.skip_reason)}`, r.error_code && `error: ${t(r.error_code)}`].filter(Boolean).join(" · ");
+  return `${pc.bold(t(r.run_id))}  ${t(r.status)}${r.kind ? ` · ${t(r.kind)}` : ""}  ${pc.dim(t(when))}\n  ${counts}${why ? `\n  ${why}` : ""}`;
 }
 
 export function renderRuns(data: any): string {

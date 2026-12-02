@@ -67,3 +67,15 @@ describe("run counts and field changes", () => {
     expect(renderEvents(events)).toMatch(/price.*120.*99/);
   });
 });
+
+describe("skipped and failed runs", () => {
+  it("show why", () => {
+    const runs = { code: 0, data: { runs: [
+      { run_id: "r1", status: "skipped", skip_reason: "no_change_window" },
+      { run_id: "r2", status: "failed", error_code: "fetch_failed" },
+    ], next_cursor: "" } };
+    const text = renderRuns(runs);
+    expect(text).toContain("no_change_window");
+    expect(text).toContain("fetch_failed");
+  });
+});

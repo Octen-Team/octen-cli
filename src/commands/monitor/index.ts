@@ -15,7 +15,8 @@ import { confirm } from "./confirm.js";
 import { printableLine } from "../../util/terminalText.js";
 import { parseCsvOpt, parseIntOpt } from "../utils.js";
 import { makeMonitorClient } from "./client.js";
-import { annotateMonitorError, incompleteReply } from "./errors.js";
+import { annotateMonitorError, incompleteReply, mayHaveApplied } from "./errors.js";
+import { OctenAPIError as CliAPIError } from "../../api/errors.js";
 import {
   buildCreateParams,
   buildEventsParams,
@@ -44,18 +45,18 @@ export function output(g: Globals, res: unknown, render: (d: any) => string): vo
 }
 
 /** Run one SDK call; `write` marks calls the SDK does not retry once sent. */
-export async function call<T>(write: boolean, fn: () => Promise<T>, check?: string): Promise<T> {
+export async function call<T>(write: boolean, fn: () => Promise<T>, advice?: string): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    throw annotateMonitorError(e, write, check);
+    throw annotateMonitorError(e, write, advice);
   }
 }
 
 /** Require the field a write must return (and, for an existing monitor, its own id) before reporting success. */
-function written<T>(res: T, field: string, check?: string, expectedId?: string): T {
+function written<T>(res: T, field: string, advice?: string, expectedId?: string): T {
   const value = (res as any)?.data?.[field];
-  if (!value || (expectedId !== undefined && value !== expectedId)) throw incompleteReply(`${field}${expectedId ? ` ${expectedId}` : ""}`, check);
+  if (!value || (expectedId !== undefined && value !== expectedId)) throw incompleteReply(`${field}${expectedId ? ` ${expectedId}` : ""}`, advice);
   return res;
 }
 
@@ -91,7 +92,17 @@ export function registerMonitor(program: Command): void {
       const g = globalsOf(command);
       const params = buildCreateParams(opts);
       const client = makeMonitorClient(g);
-      output(g, written(await call(true, () => client.monitors.create(params)), "monitor_id"), renderMonitor);
+      const created = written(await call(true, () => client.monitors.create(params)), "monitor_id");
+      // The secret is returned only once; without it the new monitor's webhook cannot be verified.
+      const createdId = (created as any).data.monitor_id;
+      if ((params as any).webhook?.url && !(created as any).data.webhook?.secret) {
+        throw new CliAPIError(
+          `Monitor ${createdId} was created, but the reply has no webhook secret. Do not create it again; ` +
+            `rotate the secret with \`octen monitor update ${createdId} --rotate-secret\` and set it on your receiver.`,
+          200,
+        );
+      }
+      output(g, created, renderMonitor);
     });
 
   monitor
@@ -131,9 +142,13 @@ export function registerMonitor(program: Command): void {
         type = (current as any)?.data?.type;
       }
       const params = buildUpdateParams(opts, type);
-      const updated = written(await call(true, () => client.monitors.update(id, params)), "monitor_id", undefined, id);
-      // After a rotation the old secret may already be invalid, so a reply without the new one is not a success.
-      if ((params as any).webhook?.rotate_secret && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret");
+      const rotating = Boolean((params as any).webhook?.rotate_secret);
+      // A rotation cannot be read back (no endpoint returns the secret), so an unknown outcome needs its own advice.
+      const rotationCheck =
+        "The rotation may already have happened and the old secret may already be invalid; no endpoint returns the secret, " +
+        "so do not retry blindly: rotate once more on purpose and update your receiver with the new secret.";
+      const updated = written(await call(true, () => client.monitors.update(id, params), rotating ? rotationCheck : undefined), "monitor_id", rotating ? rotationCheck : undefined, id);
+      if (rotating && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret", rotationCheck);
       output(g, updated, renderMonitor);
     });
 
@@ -161,19 +176,20 @@ export function registerMonitor(program: Command): void {
       }
       const client = makeMonitorClient(g);
       if (!opts.yes) {
-        const describe = async (): Promise<string> => {
+        const describe = async (): Promise<{ shown: string; raw: string }> => {
           const m: any = (await call(false, () => client.monitors.get(id)))?.data;
           // The prompt must describe the monitor that will be deleted.
           if (!m || m.monitor_id !== id) {
             throw new OctenValidationError(`not deleting: the lookup did not return monitor ${id}`);
           }
           const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
-          return printableLine(`"${m.name}" (${m.monitor_id}, ${m.type}: ${what})`);
+          const raw = JSON.stringify([m.name, m.type, m.topic?.query ?? null, m.page?.urls ?? null]);
+          return { shown: printableLine(`"${m.name}" (${m.monitor_id}, ${m.type}: ${what})`), raw };
         };
-        const shown = await describe();
-        if (!(await confirm(`Delete monitor ${shown}? This cannot be undone. [y/N] `))) throw new OctenCancelledError();
-        // Someone may have changed it while the prompt was open; the answer covers only what was shown.
-        if ((await describe()) !== shown) {
+        const first = await describe();
+        if (!(await confirm(`Delete monitor ${first.shown}? This cannot be undone. [y/N] `))) throw new OctenCancelledError();
+        // Someone may have changed it while the prompt was open; compare the raw values, not the display text.
+        if ((await describe()).raw !== first.raw) {
           throw new OctenValidationError(`not deleting: monitor ${id} changed while you were confirming; run delete again`);
         }
       }
@@ -188,7 +204,7 @@ export function registerMonitor(program: Command): void {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
       // A queued manual run shows in the run list before the monitor's last_run changes.
-      const runs = `\`octen monitor runs ${id}\` (look for a new manual run)`;
+      const runs = mayHaveApplied(`\`octen monitor runs ${id}\` (look for a new manual run)`);
       output(g, written(await call(true, () => client.monitors.trigger(id), runs), "run_id", runs), renderTriggered);
     });
 

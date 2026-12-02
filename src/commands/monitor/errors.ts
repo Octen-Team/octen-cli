@@ -16,12 +16,13 @@ const HINTS: Record<number, string> = {
   400101: "The account already has 30 monitors (deleted ones don't count); delete the ones you no longer need.",
 };
 
-const MAY_HAVE_APPLIED = (check: string) => `The request may already have taken effect; check with ${check} before retrying.`;
-const DEFAULT_CHECK = "`octen monitor list` or `octen monitor get`";
+/** What to do when a write may or may not have been applied: check before retrying. */
+export const mayHaveApplied = (check: string) => `The request may already have taken effect; check with ${check} before retrying.`;
+const DEFAULT_ADVICE = mayHaveApplied("`octen monitor list` or `octen monitor get`");
 
 // Adds the server code and a hint to an SDK error in place, so its class (and exit code) is kept.
 // `write` marks calls the SDK does not retry once sent (create, update, pause, resume, delete, trigger).
-export function annotateMonitorError(err: unknown, write: boolean, check = DEFAULT_CHECK): unknown {
+export function annotateMonitorError(err: unknown, write: boolean, advice = DEFAULT_ADVICE): unknown {
   if (!(err instanceof OctenError)) return err;
   const lines = [err.message];
   if (err instanceof OctenAPIError && err.code !== null) {
@@ -33,13 +34,13 @@ export function annotateMonitorError(err: unknown, write: boolean, check = DEFAU
   // The SDK reports a 408 as a plain API error, but the request may have been applied.
   const timedOut = err instanceof OctenAPIError && err.status === 408;
   if (write && (err instanceof OctenTimeoutError || err instanceof OctenConnectionError || err instanceof OctenServerError || unreadableSuccess || timedOut)) {
-    lines.push(MAY_HAVE_APPLIED(check));
+    lines.push(advice);
   }
   err.message = lines.join("\n");
   return err;
 }
 
 /** A write answered "success" without the field it must return: it may or may not have been applied. */
-export function incompleteReply(field: string, check = DEFAULT_CHECK): Error {
-  return new CliAPIError(`The API reported success but returned no ${field}.\n${MAY_HAVE_APPLIED(check)}`, 200);
+export function incompleteReply(field: string, advice = DEFAULT_ADVICE): Error {
+  return new CliAPIError(`The API reported success but returned no ${field}.\n${advice}`, 200);
 }

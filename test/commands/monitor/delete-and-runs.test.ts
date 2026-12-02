@@ -270,3 +270,40 @@ describe("round 10 fixes", () => {
     expect(err).toBeInstanceOf(Error);
   });
 });
+
+describe("round 11 fixes", () => {
+  it("fails a webhook create whose reply has no secret, naming the new monitor", async () => {
+    const reply = fixture("create_topic");
+    reply.data.webhook = { url: "https://example.com/h" };
+    fetchSpy.mockImplementation(async () => respond(reply));
+    const err = await run(["create", "--topic", "q", "--webhook", "https://example.com/h"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toContain(reply.data.monitor_id);
+    expect(err.message).toMatch(/rotate/i);
+    expect(exitCodeFor(err)).toBe(1);
+  });
+
+  it("does not delete when the name changed only in whitespace while the prompt was open", async () => {
+    setTTY(true);
+    const before = withId(fixture("get"), "m1");
+    before.data.name = "Daily report";
+    const after = withId(fixture("get"), "m1");
+    after.data.name = "Daily\treport";
+    fetchSpy.mockResolvedValueOnce(respond(before)).mockResolvedValueOnce(respond(after));
+    confirmMock.mockResolvedValue(true);
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenValidationError);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "GET"]);
+  });
+
+  it("explains that an unknown rotation may already have invalidated the old secret", async () => {
+    const reply = withId(fixture("update_rotate"), "m1");
+    delete reply.data.webhook.secret;
+    fetchSpy.mockImplementation(async () => respond(reply));
+    const missing = await run(["update", "m1", "--rotate-secret"]).catch((e) => e);
+    expect(missing.message).toMatch(/old secret may already be invalid/i);
+    fetchSpy.mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    const failed = await run(["update", "m1", "--rotate-secret"]).catch((e) => e);
+    expect(failed.message).toMatch(/old secret may already be invalid/i);
+  });
+});
