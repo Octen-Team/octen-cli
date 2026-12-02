@@ -77,6 +77,7 @@ jobs:
           chmod +x "dist-bin/$SMOKE"
           "./dist-bin/$SMOKE" --version
           "./dist-bin/$SMOKE" completion bash | head -1
+          "./dist-bin/$SMOKE" monitor --help
       - name: Checksums
         env:
           OSNAME: ${{ matrix.os }}

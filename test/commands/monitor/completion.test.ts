@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Command } from "commander";
+import { buildCompletionScript, registerCompletion } from "../../../src/commands/completion.js";
+import { registerExtract } from "../../../src/commands/extract.js";
+import { registerMonitor } from "../../../src/commands/monitor/index.js";
+
+const SUBS = ["create", "list", "get", "update", "pause", "resume", "delete", "trigger", "runs", "run", "events"];
+
+function program(home?: string): Command {
+  const prog = new Command();
+  prog.name("octen").option("--api-key <key>", "Octen API key").option("--json", "raw JSON output").exitOverride();
+  registerExtract(prog);
+  registerMonitor(prog);
+  registerCompletion(prog, { home });
+  return prog;
+}
+
+/** Run the generated bash function the way bash completion would, and return the candidates. */
+function bashComplete(words: string[]): string[] {
+  const script = buildCompletionScript(program(), "bash");
+  const arr = words.map((w) => `'${w}'`).join(" ");
+  const cmd = `${script}\nCOMP_WORDS=(${arr}); COMP_CWORD=${words.length - 1}; _octen; printf '%s\\n' "\${COMPREPLY[@]}"`;
+  return execFileSync("bash", ["-c", cmd], { encoding: "utf8" }).split("\n").filter(Boolean);
+}
+
+describe("completion of monitor subcommands", () => {
+  it("bash offers the monitor subcommands after `octen monitor`", () => {
+    expect(bashComplete(["octen", "monitor", ""])).toEqual(expect.arrayContaining(SUBS));
+    expect(bashComplete(["octen", "monitor", "tr"])).toEqual(["trigger"]);
+  });
+
+  it("bash offers a subcommand's own flags", () => {
+    expect(bashComplete(["octen", "monitor", "delete", "--y"])).toEqual(["--yes"]);
+    expect(bashComplete(["octen", "monitor", "create", "--include-d"])).toEqual(["--include-domains"]);
+    expect(bashComplete(["octen", "monitor", "create", "--topic", "q", "--na"])).toEqual(["--name"]);
+  });
+
+  it("bash keeps completing flat commands as before", () => {
+    expect(bashComplete(["octen", "extract", "--que"])).toEqual(["--query"]);
+    expect(bashComplete(["octen", "mon"])).toEqual(["monitor"]);
+  });
+
+  it("the native zsh file lists the subcommands and their flags", async () => {
+    const home = mkdtempSync(join(tmpdir(), "octen-zsh-"));
+    try {
+      await program(home).parseAsync(["node", "octen", "completion", "zsh", "--install"]);
+      const fn = readFileSync(join(home, ".octen/completions/_octen"), "utf8");
+      for (const s of SUBS) expect(fn).toContain(s);
+      expect(fn).toMatch(/delete\)[^;]*--yes/);
+      expect(fn).toMatch(/create\)[^;]*--include-domains/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("the zsh eval script carries the same monitor branches", () => {
+    const zsh = buildCompletionScript(program(), "zsh");
+    expect(zsh).toMatch(/delete\)[^;]*--yes/);
+  });
+
+  it("fish completes the subcommands and their flags", () => {
+    const fish = buildCompletionScript(program(), "fish");
+    expect(fish).toMatch(new RegExp(`__fish_seen_subcommand_from monitor.*-a '${SUBS.join(" ")}'`));
+    expect(fish).toMatch(/__fish_seen_subcommand_from monitor; and __fish_seen_subcommand_from delete' .*-l yes/);
+  });
+});
