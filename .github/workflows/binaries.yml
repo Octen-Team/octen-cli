@@ -75,8 +75,14 @@ jobs:
           SMOKE: ${{ matrix.smoke }}
         run: |
           chmod +x "dist-bin/$SMOKE"
-          "./dist-bin/$SMOKE" --version
+          v=$("./dist-bin/$SMOKE" --version)
+          echo "$v"
           "./dist-bin/$SMOKE" completion bash | head -1
+          # A manual rebuild of a tag before 0.15.0 has no monitor command.
+          case "$v" in
+            0.[0-9].*|0.1[0-4].*) echo "no monitor command in $v" ;;
+            *) "./dist-bin/$SMOKE" monitor --help ;;
+          esac
       - name: Checksums
         env:
           OSNAME: ${{ matrix.os }}

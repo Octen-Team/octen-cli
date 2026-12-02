@@ -5,6 +5,25 @@ All notable changes to the Octen CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] — 2026-12-02
+
+### Added
+
+- **`octen monitor`**, the Monitor API: `create`, `list`, `get`, `update`,
+  `pause`, `resume`, `delete`, `trigger`, `runs`, `run` and `events`. A monitor
+  watches a topic or up to 10 pages on a schedule and records an event when a
+  change meets its condition. `delete` asks for confirmation in a terminal and
+  refuses without `--yes` elsewhere. Writes are not retried once they may have
+  been sent, and errors carry the API code with a hint for the common ones.
+- Shell completion covers the `monitor` subcommands and their options.
+- The bundled skills include `octen-monitor`.
+
+### Changed
+
+- **Requires Node.js 20 or later** (was 18) when installed from npm, because the
+  monitor commands use `@octen.ai/sdk`. The Homebrew and standalone binaries
+  are unaffected.
+
 ## [0.14.0] — 2026-11-25
 
 ### Added

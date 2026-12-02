@@ -10,7 +10,7 @@ Command-line tool for Octen — web search, extract, chat, embeddings, and one-c
 npm i -g @octen.ai/cli
 ```
 
-Or run without installing: `npx @octen.ai/cli <command>`. Requires Node.js 18+.
+Or run without installing: `npx @octen.ai/cli <command>`. Requires Node.js 20+.
 Uninstall: `npm uninstall -g @octen.ai/cli`.
 
 ### Without Node.js — Homebrew (macOS/Linux)
@@ -550,6 +550,43 @@ octen video-search "how to make espresso" -n 10 --time-range month
 ```
 
 Options: `-n` (result count 1–10), `--time-range` (day|week|month|year or d|w|m|y), `--start-time`/`--end-time` (YYYY-MM-DD or ISO datetime), `--safesearch` (off|strict).
+
+---
+
+### `octen monitor`
+
+Watch a topic (new results for a search query) or up to 10 pages (changes to their content) on a schedule, and get told only when a change meets a plain-language condition — by webhook, by email, or by reading the events.
+
+```sh
+octen monitor create --topic "solid-state battery breakthroughs" --condition "a carmaker announces a mass production date" --interval 1d
+octen monitor create --page https://example.com/pricing --field "price:number:Monthly price in USD" --condition "price drops more than 10%"
+octen monitor list --status active
+octen monitor events mon_123 --limit 20
+octen monitor pause mon_123
+octen monitor delete mon_123
+```
+
+| Subcommand | What it does |
+|---|---|
+| `create` | Create a monitor; its first run starts right away |
+| `list` | List monitors (`--status`, `--name`, `--limit`, `--cursor` or `--page-no`) |
+| `get <id>` | Show a monitor, including why it is paused |
+| `update <id>` | Change a monitor; sends only the options given |
+| `pause <id>` / `resume <id>` | Stop or restart scheduled runs |
+| `delete <id>` | Delete a monitor; asks first unless `--yes` |
+| `trigger <id>` | Run it now, outside the schedule |
+| `runs <id>` / `run <id> <run_id>` | List runs, or show one with its items |
+| `events <id>` | What it found (`--run`, `--order-by`, `--limit` 1–20, `--cursor`) |
+
+Options of `create` and `update`: `--topic` or `--page` (repeatable), `--field name:type[:description]` (type `string`, `number` or `boolean`, repeatable), `--include-domains` / `--exclude-domains` (topic monitors), `--name`, `--condition`, `--interval` (`5m`–`59m`, `1h`–`100h` or `1d`–`30d`; the API runs it hourly when unset) or `--cron` with `--timezone`, `--webhook`, `--email` (repeatable), `--metadata key=value` (repeatable), and `--params '<json>'` or `--params @file.json` for any other request field. `update` also takes `--status`, `--clear condition,webhook,email,metadata` and `--rotate-secret`; its `--email` replaces all existing recipients and its `--metadata` all existing pairs, so pass every value you want to keep.
+
+**Deleting asks first.** In a terminal, `delete` shows the monitor and waits for `y`. In a script or pipe it refuses (exit 2) unless you pass `--yes`.
+
+**Webhook secret.** Adding a webhook or `--rotate-secret` returns the signing secret once; the terminal view highlights it, and `--json` includes it. Verify deliveries with the webhook verification function of the Octen SDKs.
+
+**Writes are not retried after they may have been sent**, because the API has no idempotency key. The only case where a write is retried is HTTP 429 (up to three retries, the SDK's default), which the API returns without applying the request. If `create`, `update`, `pause`, `resume`, `delete` or `trigger` times out or gets a server error, the request may already have taken effect: check with `octen monitor list` or `get` before trying again (for `trigger`, look for a new manual run with `octen monitor runs <id>`: the monitor's last run only changes once the run finishes). Error messages carry the API code, with a hint for the common ones (for example `409103`: the monitor is paused).
+
+Pricing: a topic monitor costs $2 per 1,000 runs and a page monitor $3 per 1,000 runs per URL; skipped and failed runs are free. An account can have up to 30 monitors. See [Monitor](https://docs.octen.ai/capabilities/monitor).
 
 ---
 

@@ -13,8 +13,12 @@ interface CompletionModel {
   subcommands: string[];
   /** Global flags in `--flag` / `-f` form. */
   globalFlags: string[];
+  /** Global flags that take a value, whose value is not a command name. */
+  globalValueFlags: string[];
   /** Map of subcommand name → its flags in `--flag` / `-f` form. */
   subFlags: Record<string, string[]>;
+  /** Commands with their own subcommands (`octen monitor create`): name → second-level names and flags. */
+  groups: Record<string, { subcommands: string[]; subFlags: Record<string, string[]> }>;
 }
 
 /** Collect long/short flag tokens (e.g. "--count", "-n") from a list of options. */
@@ -32,36 +36,83 @@ function buildModel(program: Command): CompletionModel {
   const subcommands = program.commands.map((c) => c.name());
   const globalFlags = flagsFor(program.options);
   const subFlags: Record<string, string[]> = {};
+  const groups: CompletionModel["groups"] = {};
   for (const cmd of program.commands) {
     subFlags[cmd.name()] = flagsFor(cmd.options);
+    if (cmd.commands.length) {
+      const inner: Record<string, string[]> = {};
+      for (const c of cmd.commands) inner[c.name()] = flagsFor(c.options);
+      groups[cmd.name()] = { subcommands: cmd.commands.map((c) => c.name()), subFlags: inner };
+    }
   }
-  return { subcommands, globalFlags, subFlags };
+  const globalValueFlags = flagsFor(program.options.filter((o) => o.required || o.optional));
+  return { subcommands, globalFlags, globalValueFlags, subFlags, groups };
+}
+
+// `case` branches shared by the bash function and the native zsh file. A group nests a
+// second `case` on the next word: its subcommands until one is typed, then that one's flags.
+function caseBranches(model: CompletionModel, sub2: string): string {
+  return model.subcommands
+    .map((sub) => {
+      const group = model.groups[sub];
+      if (!group) {
+        const flags = [...(model.subFlags[sub] ?? []), ...model.globalFlags].join(" ");
+        return `    ${sub})\n      opts="${flags}"\n      ;;`;
+      }
+      const first = [...group.subcommands, ...(model.subFlags[sub] ?? []), ...model.globalFlags].join(" ");
+      const inner = group.subcommands
+        .map((c) => `        ${c}) opts="${[...(group.subFlags[c] ?? []), ...model.globalFlags].join(" ")}" ;;`)
+        .join("\n");
+      return `    ${sub})\n      case ${sub2} in\n        "") opts="${first}" ;;\n${inner}\n        *) opts="${model.globalFlags.join(" ")}" ;;\n      esac\n      ;;`;
+    })
+    .join("\n");
 }
 
 /**
  * The shared bash `_octen` completion function, reused verbatim by the zsh
  * script (via bashcompinit). Returns the full function plus `complete` line.
  */
-function bashFunction(model: CompletionModel): string {
+// `lineScan` is bash only: COMP_WORDS there also splits at = and :, and the zsh eval
+// script reuses this function, where neither the substring nor `read -a` works.
+function bashFunction(model: CompletionModel, lineScan = true): string {
   const subs = model.subcommands.join(" ");
   const globals = model.globalFlags.join(" ");
 
   // Build the case branches for per-subcommand flag completion.
-  const branches = model.subcommands
-    .map((sub) => {
-      const flags = [...(model.subFlags[sub] ?? []), ...model.globalFlags].join(" ");
-      return `    ${sub})\n      opts="${flags}"\n      ;;`;
-    })
-    .join("\n");
+  const branches = caseBranches(model, '"$sub2"');
+  const valueFlags = model.globalValueFlags.length ? `      ${model.globalValueFlags.join("|")}) skip=1 ;;\n` : "";
 
-  return `_octen() {
-  local cur sub i opts
+  const scan = lineScan
+    ? `  local cur sub sub2 i opts skip line n
+  local -a words
   cur="\${COMP_WORDS[COMP_CWORD]}"
   sub=""
-  for (( i=1; i < COMP_CWORD; i++ )); do
-    case "\${COMP_WORDS[i]}" in
-      -*) ;;
-      *) sub="\${COMP_WORDS[i]}"; break ;;
+  sub2=""
+  skip=0
+  # COMP_WORDS also splits at = and :, so find the commands in the line split at spaces only.
+  cur="\${cur//\\\\$'\\n'/}"
+  line="\${COMP_LINE:0:COMP_POINT}"
+  line="\${line//\\\\$'\\n'/ }"
+  line="\${line//$'\\n'/ }"
+  IFS=$' \\t' read -ra words <<< "$line"
+  n=\${#words[@]}
+  [[ -z "$line" || "$line" == *[[:space:]] ]] && n=$((n+1))
+  for (( i=1; i < n-1; i++ )); do`
+    : `  local cur sub sub2 i opts skip
+  local -a words
+  cur="\${COMP_WORDS[COMP_CWORD]}"
+  sub=""
+  sub2=""
+  skip=0
+  words=("\${COMP_WORDS[@]}")
+  for (( i=1; i < COMP_CWORD; i++ )); do`;
+
+  return `_octen() {
+${scan}
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "\${words[i]}" in
+${valueFlags}      -*) ;;
+      *) if [ -z "$sub" ]; then sub="\${words[i]}"; elif [ -z "$sub2" ]; then sub2="\${words[i]}"; fi ;;
     esac
   done
   if [ -z "$sub" ]; then
@@ -97,7 +148,7 @@ function zshScript(model: CompletionModel): string {
     "fi",
     "autoload -Uz bashcompinit && bashcompinit",
   ].join("\n");
-  return `${preamble}\n${bashFunction(model)}\n`;
+  return `${preamble}\n${bashFunction(model, false)}\n`;
 }
 
 /** Strip leading dashes for fish's `-l`/`-s` which want bare names. */
@@ -128,6 +179,16 @@ function fishScript(model: CompletionModel): string {
         `complete -c octen -n '__fish_seen_subcommand_from ${sub}' ${flagArgs}`,
       );
     }
+    const group = model.groups[sub];
+    if (!group) continue;
+    const names = group.subcommands.join(" ");
+    lines.push(
+      `complete -c octen -f -n '__fish_seen_subcommand_from ${sub}; and not __fish_seen_subcommand_from ${names}' -a '${names}'`,
+    );
+    for (const c of group.subcommands) {
+      const args = fishFlagArgs(group.subFlags[c] ?? []);
+      if (args) lines.push(`complete -c octen -n '__fish_seen_subcommand_from ${sub}; and __fish_seen_subcommand_from ${c}' ${args}`);
+    }
   }
   const globalArgs = fishFlagArgs(model.globalFlags);
   if (globalArgs) {
@@ -146,24 +207,23 @@ function fishScript(model: CompletionModel): string {
 function zshCompletionFile(model: CompletionModel): string {
   const subs = model.subcommands.join(" ");
   const globals = model.globalFlags.join(" ");
-  const branches = model.subcommands
-    .map((sub) => {
-      const flags = [...(model.subFlags[sub] ?? []), ...model.globalFlags].join(" ");
-      return `    ${sub})\n      opts="${flags}"\n      ;;`;
-    })
-    .join("\n");
+  const branches = caseBranches(model, "$sub2");
+  const valueFlags = model.globalValueFlags.length ? `      ${model.globalValueFlags.join("|")}) skip=1 ;;\n` : "";
 
   return `#compdef octen
 # octen zsh completion (native, fpath-autoloaded). Do not edit by hand;
 # regenerate with: octen completion zsh --install
 _octen() {
-  local cur sub i opts
+  local cur sub sub2 i opts skip
   cur=\${words[CURRENT]}
   sub=""
+  sub2=""
+  skip=0
   for (( i = 2; i < CURRENT; i++ )); do
+    if [[ $skip == 1 ]]; then skip=0; continue; fi
     case \${words[i]} in
-      -*) ;;
-      *) sub=\${words[i]}; break ;;
+${valueFlags}      -*) ;;
+      *) if [[ -z $sub ]]; then sub=\${words[i]}; elif [[ -z $sub2 ]]; then sub2=\${words[i]}; fi ;;
     esac
   done
   if [[ -z $sub ]]; then
