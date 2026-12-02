@@ -327,6 +327,24 @@ describe("round 11 fixes", () => {
     expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "PATCH"]);
   });
 
+  it("applies the same secret check when the webhook URL comes from --params", async () => {
+    const reply = withId(fixture("update_add_webhook"), "m1");
+    delete reply.data.webhook.secret;
+    fetchSpy.mockResolvedValueOnce(respond(withId(fixture("get"), "m1"))).mockResolvedValueOnce(respond(reply));
+    const err = await run(["update", "m1", "--params", '{"webhook":{"url":"https://example.com/h"}}']).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toMatch(/--rotate-secret/);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "PATCH"]);
+  });
+
+  it("tells the user to find the monitor and rotate when a webhook create has an unknown outcome", async () => {
+    fetchSpy.mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    const err = await run(["create", "--topic", "q", "--webhook", "https://example.com/h"]).catch((e) => e);
+    expect(err.message).toMatch(/do not create it again/i);
+    expect(err.message).toMatch(/--rotate-secret/);
+    expect(calls(fetchSpy).filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
   it("accepts a URL change of an existing webhook without a secret in the reply", async () => {
     const before = withId(fixture("get"), "m1");
     before.data.webhook = { url: "https://example.com/old" };

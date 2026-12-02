@@ -92,7 +92,11 @@ export function registerMonitor(program: Command): void {
       const g = globalsOf(command);
       const params = buildCreateParams(opts);
       const client = makeMonitorClient(g);
-      const created = written(await call(true, () => client.monitors.create(params)), "monitor_id");
+      const createCheck = (params as any).webhook?.url
+        ? "The monitor may already exist: check with `octen monitor list` and do not create it again. Its one-time webhook " +
+          "secret cannot be read back, so once you find it, run `octen monitor update <id> --rotate-secret` and set the new secret on your receiver."
+        : undefined;
+      const created = written(await call(true, () => client.monitors.create(params), createCheck), "monitor_id", createCheck);
       // The secret is returned only once; without it the new monitor's webhook cannot be verified.
       const createdId = (created as any).data.monitor_id;
       if ((params as any).webhook?.url && !(created as any).data.webhook?.secret) {
@@ -139,7 +143,7 @@ export function registerMonitor(program: Command): void {
       let type: MonitorType | undefined;
       let current: any;
       // Only a newly added webhook returns its secret, so a URL update needs to know whether one exists.
-      if (needsTypeLookup(opts) || opts.webhook !== undefined) {
+      if (needsTypeLookup(opts) || opts.webhook !== undefined || (opts.params as any)?.webhook !== undefined) {
         current = await call(false, () => client.monitors.get(id));
         type = current?.data?.type;
       }
