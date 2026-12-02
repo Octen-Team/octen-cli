@@ -1,0 +1,128 @@
+import type { Command } from "commander";
+import type Octen from "@octen.ai/sdk";
+import { chooseMode, emit } from "../../output/render.js";
+import { renderMonitor, renderMonitorList } from "../../output/pretty/monitor.js";
+import { parseCsvOpt, parseIntOpt } from "../utils.js";
+import { makeMonitorClient } from "./client.js";
+import { annotateMonitorError } from "./errors.js";
+import {
+  buildCreateParams,
+  buildListParams,
+  buildUpdateParams,
+  needsTypeLookup,
+  parseChoiceOpt,
+  parseField,
+  parseMetadata,
+  readParams,
+  type MonitorCliOptions,
+  type MonitorType,
+} from "./options.js";
+
+type Globals = { apiKey?: string; baseUrl?: string; json?: boolean; pretty?: boolean };
+
+const collect = (v: string, prev: string[] = []) => [...prev, v];
+
+export function globalsOf(command: Command): Globals {
+  return command.optsWithGlobals() as Globals;
+}
+
+export function output(g: Globals, res: unknown, render: (d: any) => string): void {
+  emit(res, chooseMode(g, process.stdout.isTTY ?? false), render);
+}
+
+/** Run one SDK call; `write` marks calls the SDK does not retry once sent. */
+export async function call<T>(write: boolean, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw annotateMonitorError(e, write);
+  }
+}
+
+function addSettingOptions(cmd: Command, update: boolean): Command {
+  return cmd
+    .option("--topic <query>", update ? "new search query (topic monitors)" : "watch new results for this search query")
+    .option("--page <url>", update ? "replace the watched URLs (page monitors), repeatable" : "watch this page for changes, repeatable (up to 10)", collect)
+    .option("--field <name:type[:description]>", "field to extract, type string|number|boolean, repeatable", (v: string, p?: any) => parseField(v, p))
+    .option("--include-domains <list>", "topic monitors: comma list of domains to search", parseCsvOpt("--include-domains"))
+    .option("--exclude-domains <list>", "topic monitors: comma list of domains to leave out", parseCsvOpt("--exclude-domains"))
+    .option("--name <name>", "monitor name")
+    .option("--condition <text>", "when to notify, in plain language")
+    .option("--interval <every>", "1h-100h or 1d-30d" + (update ? "" : " (default 1h)"))
+    .option("--cron <expr>", "cron schedule instead of --interval, runs at least 1 hour apart")
+    .option("--timezone <tz>", "IANA time zone for --cron (default UTC)")
+    .option("--webhook <url>", "https URL to push events to")
+    .option("--email <address>", "email address for notifications, repeatable", collect)
+    .option(
+      "--metadata <key=value>",
+      update ? "key=value pair, repeatable; replaces all existing metadata" : "key=value pair, repeatable",
+      (v: string, p?: any) => parseMetadata(v, p),
+    )
+    .option("--params <json|@file>", "more request fields as JSON, merged with the options above", readParams);
+}
+
+export function registerMonitor(program: Command): void {
+  const monitor = program
+    .command("monitor")
+    .description("Watch a topic or pages on a schedule and get notified when something changes");
+
+  addSettingOptions(monitor.command("create").description("Create a monitor; its first run starts right away"), false)
+    .action(async (opts: MonitorCliOptions, command: Command) => {
+      const g = globalsOf(command);
+      const params = buildCreateParams(opts);
+      const client = makeMonitorClient(g);
+      output(g, await call(true, () => client.monitors.create(params)), renderMonitor);
+    });
+
+  monitor
+    .command("list")
+    .description("List monitors")
+    .option("--status <status>", "active|paused", parseChoiceOpt("--status", ["active", "paused"]))
+    .option("--name <text>", "filter by name")
+    .option("--limit <n>", "1-100", parseIntOpt("--limit"))
+    .option("--cursor <cursor>", "next_cursor from the previous page")
+    .option("--page-no <n>", "page number, instead of --cursor", parseIntOpt("--page-no"))
+    .action(async (opts: MonitorCliOptions, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      output(g, await call(false, () => client.monitors.list(buildListParams(opts))), renderMonitorList);
+    });
+
+  monitor
+    .command("get")
+    .argument("<id>", "monitor id")
+    .description("Show a monitor")
+    .action(async (id: string, _opts: unknown, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      output(g, await call(false, () => client.monitors.get(id)), renderMonitor);
+    });
+
+  addSettingOptions(monitor.command("update").argument("<id>", "monitor id").description("Change a monitor; sends only the options given"), true)
+    .option("--status <status>", "active|paused", parseChoiceOpt("--status", ["active", "paused"]))
+    .option("--clear <fields>", "remove fields: comma list of condition, webhook, email, metadata", parseCsvOpt("--clear"))
+    .option("--rotate-secret", "issue a new webhook signing secret")
+    .action(async (id: string, opts: MonitorCliOptions, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      let type: MonitorType | undefined;
+      if (needsTypeLookup(opts)) {
+        const current = await call(false, () => client.monitors.get(id));
+        type = (current as any)?.data?.type;
+      }
+      const params = buildUpdateParams(opts, type);
+      output(g, await call(true, () => client.monitors.update(id, params)), renderMonitor);
+    });
+
+  for (const [name, status] of [["pause", "paused"], ["resume", "active"]] as const) {
+    monitor
+      .command(name)
+      .argument("<id>", "monitor id")
+      .description(name === "pause" ? "Stop scheduled runs" : "Start scheduled runs again")
+      .action(async (id: string, _opts: unknown, command: Command) => {
+        const g = globalsOf(command);
+        const client: Octen = makeMonitorClient(g);
+        output(g, await call(true, () => client.monitors.update(id, { status })), renderMonitor);
+      });
+  }
+}
