@@ -8,6 +8,8 @@ import { buildCompletionScript, registerCompletion } from "../../../src/commands
 import { registerExtract } from "../../../src/commands/extract.js";
 import { registerMonitor } from "../../../src/commands/monitor/index.js";
 
+// CI installs zsh; a local machine without it skips the zsh run.
+const hasZsh = spawnSync("zsh", ["-f", "-c", "true"]).status === 0;
 const SUBS = ["create", "list", "get", "update", "pause", "resume", "delete", "trigger", "runs", "run", "events"];
 
 function program(home?: string): Command {
@@ -28,10 +30,9 @@ function program(home?: string): Command {
  * Run the generated bash function the way bash completion would, and return the candidates.
  * `split` gives COMP_WORDS as bash splits them (it also breaks at = and :); by default one word each.
  */
-function bashComplete(words: string[], split: string[] = words): string[] {
+function bashComplete(words: string[], split: string[] = words, line = words.join(" ")): string[] {
   const script = buildCompletionScript(program(), "bash");
   const arr = split.map((w) => `'${w}'`).join(" ");
-  const line = words.join(" ");
   const cmd = `${script}\nCOMP_WORDS=(${arr}); COMP_CWORD=${split.length - 1}; COMP_LINE='${line}'; COMP_POINT=${line.length}; _octen; printf '%s\\n' "\${COMPREPLY[@]}"`;
   return execFileSync("bash", ["-c", cmd], { encoding: "utf8" }).split("\n").filter(Boolean);
 }
@@ -61,6 +62,11 @@ describe("completion of monitor subcommands", () => {
     ).toEqual(["--yes"]);
   });
 
+  it("bash treats a tab like a space between arguments", () => {
+    expect(bashComplete(["octen", "extract", "--que"], ["octen", "extract", "--que"], "octen\textract --que")).toEqual(["--query"]);
+    expect(bashComplete(["octen", "monitor", ""], ["octen", "monitor", ""], "octen monitor\t")).toEqual(expect.arrayContaining(["create"]));
+  });
+
   it("bash keeps completing flat commands as before", () => {
     expect(bashComplete(["octen", "extract", "--que"])).toEqual(["--query"]);
     expect(bashComplete(["octen", "mon"])).toEqual(["monitor"]);
@@ -79,7 +85,7 @@ describe("completion of monitor subcommands", () => {
     }
   });
 
-  it("the zsh eval script runs in zsh without errors", () => {
+  it.skipIf(!hasZsh)("the zsh eval script runs in zsh without errors", () => {
     const script = buildCompletionScript(program(), "zsh");
     const dir = mkdtempSync(join(tmpdir(), "octen-zsh-eval-"));
     try {

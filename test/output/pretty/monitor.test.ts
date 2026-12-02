@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMonitor, renderMonitorList } from "../../../src/output/pretty/monitor.js";
+import { renderMonitor, renderMonitorList, renderRuns } from "../../../src/output/pretty/monitor.js";
 import { fixture } from "../../commands/monitor/helpers.js";
 
 describe("renderMonitor", () => {
@@ -26,5 +26,14 @@ describe("renderMonitor", () => {
 describe("renderMonitorList", () => {
   it("says so when there are no monitors", () => {
     expect(renderMonitorList({ code: 0, data: { monitors: [], next_cursor: "" } })).toMatch(/no monitors/i);
+  });
+});
+
+describe("escaping", () => {
+  it("escapes control characters in the type and the run counters", () => {
+    const list = { code: 0, data: { monitors: [{ monitor_id: "m1", name: "n", type: "topic\u001b[2J", status: "active" }], next_cursor: "" } };
+    expect(renderMonitorList(list)).not.toContain("\u001b[2J");
+    const runs = { code: 0, data: { runs: [{ run_id: "r1", status: "completed", items_total: "1\u001b[2J" }], next_cursor: "" } };
+    expect(renderRuns(runs)).not.toContain("\u001b[2J");
   });
 });

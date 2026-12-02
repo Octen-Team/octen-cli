@@ -64,7 +64,7 @@ export function renderMonitorList(data: any): string {
     const last = m.last_run ? `last run ${t(m.last_run.status)} at ${t(m.last_run.at)}` : "no run yet";
     return [
       `${pc.bold(t(m.name) || "(unnamed)")}  ${pc.dim(t(m.monitor_id))}`,
-      `  ${[m.type, status(m), schedule(m.schedule), watching(m)].filter(Boolean).join(" · ")}`,
+      `  ${[t(m.type), status(m), schedule(m.schedule), watching(m)].filter(Boolean).join(" · ")}`,
       `  ${pc.dim(last)}`,
     ].join("\n");
   });
@@ -83,7 +83,7 @@ export function renderTriggered(data: any): string {
 }
 
 function runLine(r: any): string {
-  const counts = `${r.items_total ?? 0} items, ${r.items_changed ?? 0} changed, ${r.items_notified ?? 0} notified`;
+  const counts = `${t(r.items_total ?? 0)} items, ${t(r.items_changed ?? 0)} changed, ${t(r.items_notified ?? 0)} notified`;
   const when = r.started_at ?? r.scheduled_at ?? "";
   return `${pc.bold(t(r.run_id))}  ${t(r.status)}${r.kind ? ` · ${t(r.kind)}` : ""}  ${pc.dim(t(when))}\n  ${counts}`;
 }
