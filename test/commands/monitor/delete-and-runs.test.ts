@@ -395,6 +395,29 @@ describe("round 11 fixes", () => {
     }
   });
 
+  it("fails when the reply does not show the requested status", async () => {
+    fetchSpy.mockImplementation(async () => respond(withId(fixture("update_pause"), "m1")));
+    const err = await run(["resume", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toMatch(/status/);
+  });
+
+  it("rejects a list reply without its list instead of printing an empty one", async () => {
+    for (const args of [["list"], ["runs", "m1"], ["events", "m1"]]) {
+      fetchSpy.mockReset().mockImplementation(async () => respond({ code: 0, msg: "success", data: {} }));
+      const err = await run([...args, "--pretty"]).catch((e) => e);
+      expect(err, args.join(" ")).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/returned no data\.(monitors|runs|events)/);
+    }
+  });
+
+  it("rejects a non-string webhook URL from --params before sending", async () => {
+    fetchSpy.mockResolvedValueOnce(respond(withId(fixture("get"), "m1")));
+    const err = await run(["update", "m1", "--params", '{"webhook":{"url":5}}']).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenValidationError);
+    expect(calls(fetchSpy).filter((c) => c.method === "PATCH")).toHaveLength(0);
+  });
+
   it("accepts a URL change of an existing webhook without a secret in the reply", async () => {
     const before = withId(fixture("get"), "m1");
     before.data.webhook = { url: "https://example.com/old" };

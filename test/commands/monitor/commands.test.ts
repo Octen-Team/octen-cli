@@ -156,8 +156,11 @@ describe("monitor update", () => {
 
 describe("monitor pause and resume", () => {
   it("send the status", async () => {
-    fetchSpy.mockImplementation(async () => respond(withId(fixture("update_pause"), "m1")));
+    fetchSpy.mockResolvedValueOnce(respond(withId(fixture("update_pause"), "m1")));
     await run(["pause", "m1", "--json"]);
+    const active = withId(fixture("update_pause"), "m1");
+    active.data.status = "active";
+    fetchSpy.mockResolvedValueOnce(respond(active));
     await run(["resume", "m1", "--json"]);
     expect(calls(fetchSpy).map((c) => [c.method, c.url.pathname, c.body])).toEqual([
       ["PATCH", "/monitors/m1", { status: "paused" }],

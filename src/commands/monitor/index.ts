@@ -65,6 +65,14 @@ function shellQuote(v: string): string {
   return `'${v.replace(/'/g, "'\\''")}'`;
 }
 
+// An empty page is a list; a reply without the list is not, and must not print "No monitors".
+function listed<T>(res: T, field: string): T {
+  if (!Array.isArray((res as any)?.data?.[field])) {
+    throw incompleteReply(`data.${field}`, "This was a read, so running the command again is safe.");
+  }
+  return res;
+}
+
 function addSettingOptions(cmd: Command, update: boolean): Command {
   return cmd
     .option("--topic <query>", update ? "new search query (topic monitors)" : "watch new results for this search query")
@@ -125,7 +133,7 @@ export function registerMonitor(program: Command): void {
     .action(async (opts: MonitorCliOptions, command: Command) => {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
-      output(g, await call(false, () => client.monitors.list(buildListParams(opts))), renderMonitorList);
+      output(g, listed(await call(false, () => client.monitors.list(buildListParams(opts))), "monitors"), renderMonitorList);
     });
 
   monitor
@@ -156,7 +164,10 @@ export function registerMonitor(program: Command): void {
       const rotating = Boolean((params as any).webhook?.rotate_secret);
       const adding = Boolean((params as any).webhook?.url) && current !== undefined && !current?.data?.webhook?.url;
       // A rotation cannot be read back (no endpoint returns the secret), so an unknown outcome needs its own advice.
-      const newUrl: string | undefined = (params as any).webhook?.url;
+      const newUrl: unknown = (params as any).webhook?.url;
+      if (newUrl !== undefined && newUrl !== null && typeof newUrl !== "string") {
+        throw new OctenValidationError("--params: webhook.url must be a string");
+      }
       const rotationCheck =
         "The rotation may already have happened and the old secret may already be invalid; no endpoint returns the secret, " +
         "so do not retry blindly: " +
@@ -189,7 +200,9 @@ export function registerMonitor(program: Command): void {
       .action(async (id: string, _opts: unknown, command: Command) => {
         const g = globalsOf(command);
         const client: Octen = makeMonitorClient(g);
-        output(g, written(await call(true, () => client.monitors.update(id, { status })), "monitor_id", undefined, id), renderMonitor);
+        const updated = written(await call(true, () => client.monitors.update(id, { status })), "monitor_id", undefined, id);
+        if ((updated as any)?.data?.status !== status) throw incompleteReply(`status "${status}"`);
+        output(g, updated, renderMonitor);
       });
   }
 
@@ -257,7 +270,7 @@ export function registerMonitor(program: Command): void {
     .action(async (id: string, opts: MonitorCliOptions, command: Command) => {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
-      output(g, await call(false, () => client.monitors.listRuns(id, buildRunsParams(opts))), renderRuns);
+      output(g, listed(await call(false, () => client.monitors.listRuns(id, buildRunsParams(opts))), "runs"), renderRuns);
     });
 
   monitor
@@ -282,7 +295,7 @@ export function registerMonitor(program: Command): void {
     .action(async (id: string, opts: MonitorCliOptions, command: Command) => {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
-      output(g, await call(false, () => client.monitors.listEvents(id, buildEventsParams(opts))), renderEvents);
+      output(g, listed(await call(false, () => client.monitors.listEvents(id, buildEventsParams(opts))), "events"), renderEvents);
     });
 
   // A stray extra argument (e.g. a second id) must fail rather than be ignored.
