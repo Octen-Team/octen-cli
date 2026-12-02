@@ -10,6 +10,7 @@ import { registerMonitor } from "../../../src/commands/monitor/index.js";
 
 // CI installs zsh; a local machine without it skips the zsh run.
 const hasZsh = spawnSync("zsh", ["-f", "-c", "true"]).status === 0;
+const hasBash = spawnSync("bash", ["-c", "true"]).status === 0;
 const SUBS = ["create", "list", "get", "update", "pause", "resume", "delete", "trigger", "runs", "run", "events"];
 
 function program(home?: string): Command {
@@ -38,12 +39,12 @@ function bashComplete(words: string[], split: string[] = words, line = words.joi
 }
 
 describe("completion of monitor subcommands", () => {
-  it("bash offers the monitor subcommands after `octen monitor`", () => {
+  it.skipIf(!hasBash)("bash offers the monitor subcommands after `octen monitor`", () => {
     expect(bashComplete(["octen", "monitor", ""])).toEqual(expect.arrayContaining(SUBS));
     expect(bashComplete(["octen", "monitor", "tr"])).toEqual(["trigger"]);
   });
 
-  it("bash offers a subcommand's own flags", () => {
+  it.skipIf(!hasBash)("bash offers a subcommand's own flags", () => {
     expect(bashComplete(["octen", "monitor", "delete", "--y"])).toEqual(["--yes"]);
     expect(bashComplete(["octen", "monitor", "create", "--include-d"])).toEqual(["--include-domains"]);
     expect(bashComplete(["octen", "monitor", "create", "--topic", "q", "--na"])).toEqual(["--name"]);
@@ -51,7 +52,7 @@ describe("completion of monitor subcommands", () => {
     expect(bashComplete(["octen", "--api-key", "my-key", "monitor", ""])).toEqual(expect.arrayContaining(["create", "delete"]));
   });
 
-  it("bash finds the subcommand when a global option value holds = or :", () => {
+  it.skipIf(!hasBash)("bash finds the subcommand when a global option value holds = or :", () => {
     expect(bashComplete(["octen", "--api-key=my-key", "monitor", ""], ["octen", "--api-key", "=", "my-key", "monitor", ""])).toEqual(
       expect.arrayContaining(["create", "delete"]),
     );
@@ -62,22 +63,22 @@ describe("completion of monitor subcommands", () => {
     ).toEqual(["--yes"]);
   });
 
-  it("bash treats a tab like a space between arguments", () => {
+  it.skipIf(!hasBash)("bash treats a tab like a space between arguments", () => {
     expect(bashComplete(["octen", "extract", "--que"], ["octen", "extract", "--que"], "octen\textract --que")).toEqual(["--query"]);
     expect(bashComplete(["octen", "monitor", ""], ["octen", "monitor", ""], "octen monitor\t")).toEqual(expect.arrayContaining(["create"]));
   });
 
-  it("bash reads a backslash-continued line", () => {
+  it.skipIf(!hasBash)("bash reads a backslash-continued line", () => {
     expect(bashComplete(["octen", "extract", "--que"], ["octen", "extract", "--que"], "octen extract \\\n--que")).toEqual(["--query"]);
   });
 
-  it("bash finds a subcommand that is on a continued line", () => {
+  it.skipIf(!hasBash)("bash finds a subcommand that is on a continued line", () => {
     expect(
       bashComplete(["octen", "monitor", "delete", "--y"], ["octen", "monitor", "delete", "--y"], "octen monitor \\\ndelete --y"),
     ).toEqual(["--yes"]);
   });
 
-  it("bash keeps completing flat commands as before", () => {
+  it.skipIf(!hasBash)("bash keeps completing flat commands as before", () => {
     expect(bashComplete(["octen", "extract", "--que"])).toEqual(["--query"]);
     expect(bashComplete(["octen", "mon"])).toEqual(["monitor"]);
   });

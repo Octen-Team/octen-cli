@@ -85,7 +85,8 @@ export function renderTriggered(data: any): string {
 }
 
 function runLine(r: any): string {
-  const counts = `${t(r.items_total ?? 0)} items, ${t(r.items_changed ?? 0)} changed, ${t(r.items_notified ?? 0)} notified`;
+  // items_notified counts events generated (changes that met the condition), not deliveries.
+  const counts = `${t(r.items_total ?? 0)} checked, ${t(r.items_changed ?? 0)} new or changed, ${t(r.items_notified ?? 0)} events`;
   const when = r.started_at ?? r.scheduled_at ?? "";
   return `${pc.bold(t(r.run_id))}  ${t(r.status)}${r.kind ? ` · ${t(r.kind)}` : ""}  ${pc.dim(t(when))}\n  ${counts}`;
 }
@@ -101,7 +102,9 @@ export function renderRuns(data: any): string {
 
 function changedLines(changed: any): string[] {
   if (!changed || typeof changed !== "object") return [];
-  return Object.entries(changed).map(([field, c]: [string, any]) => `    ${t(field)}: ${t(JSON.stringify(c?.previous))} -> ${t(JSON.stringify(c?.current))}`);
+  return Object.entries(changed)
+    .filter(([, c]: [string, any]) => c?.changed !== false)
+    .map(([field, c]: [string, any]) => `    ${t(field)}: ${t(JSON.stringify(c?.previous))} -> ${t(JSON.stringify(c?.current))}`);
 }
 
 function eventLine(e: any): string {

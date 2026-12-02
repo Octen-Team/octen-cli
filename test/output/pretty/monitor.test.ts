@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMonitor, renderMonitorList, renderRuns } from "../../../src/output/pretty/monitor.js";
+import { renderEvents, renderMonitor, renderMonitorList, renderRuns } from "../../../src/output/pretty/monitor.js";
 import { fixture } from "../../commands/monitor/helpers.js";
 
 describe("renderMonitor", () => {
@@ -43,5 +43,23 @@ describe("page-numbered lists", () => {
     const one = { code: 0, data: { monitors: [{ monitor_id: "m1", name: "n", type: "topic", status: "active" }], next_cursor: "", total: 42 } };
     expect(renderMonitorList(one)).toMatch(/42/);
     expect(renderMonitorList({ code: 0, data: { monitors: [], next_cursor: "", total: 42 } })).toMatch(/42/);
+  });
+});
+
+describe("run counts and field changes", () => {
+  it("calls items_notified events, not notifications (API: events generated)", () => {
+    const runs = { code: 0, data: { runs: [{ run_id: "r1", status: "completed", items_total: 3, items_changed: 2, items_notified: 1 }], next_cursor: "" } };
+    const text = renderRuns(runs);
+    expect(text).toMatch(/1 event/);
+    expect(text).not.toMatch(/notified/);
+  });
+  it("lists only fields whose changed flag is true", () => {
+    const events = { code: 0, data: { events: [{ change_status: "changed", title: "T", changed: {
+      price: { previous: 120, current: 99, changed: true },
+      blurb: { previous: "a", current: "b", changed: false },
+    } }], next_cursor: "" } };
+    const text = renderEvents(events);
+    expect(text).toMatch(/price.*120.*99/);
+    expect(text).not.toMatch(/blurb/);
   });
 });
