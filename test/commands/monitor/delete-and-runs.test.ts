@@ -59,10 +59,14 @@ describe("monitor delete", () => {
     setTTY(true);
     const get = fixture("get");
     get.data.monitor_id = "m1";
-    fetchSpy.mockResolvedValueOnce(respond(get)).mockResolvedValueOnce(respond(fixture("delete")));
+    fetchSpy
+      .mockResolvedValueOnce(respond(get))
+      .mockResolvedValueOnce(respond(get))
+      .mockResolvedValueOnce(respond(fixture("delete")));
     confirmMock.mockResolvedValue(true);
     await run(["delete", "m1", "--json"]);
     expect(calls(fetchSpy).map((c) => [c.method, c.url.pathname])).toEqual([
+      ["GET", "/monitors/m1"],
       ["GET", "/monitors/m1"],
       ["DELETE", "/monitors/m1"],
     ]);
@@ -185,5 +189,32 @@ describe("delete lookup must identify the monitor", () => {
     expect(err).toBeDefined();
     expect(confirmMock).not.toHaveBeenCalled();
     expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET"]);
+  });
+});
+
+describe("delete rechecks the monitor after confirmation", () => {
+  it("does not delete when the monitor changed while the prompt was open", async () => {
+    setTTY(true);
+    const before = fixture("get");
+    before.data.monitor_id = "m1";
+    const after = fixture("get");
+    after.data.monitor_id = "m1";
+    after.data.name = "renamed meanwhile";
+    fetchSpy.mockResolvedValueOnce(respond(before)).mockResolvedValueOnce(respond(after));
+    confirmMock.mockResolvedValue(true);
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenValidationError);
+    expect(err.message).toMatch(/changed/);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "GET"]);
+  });
+  it("does not delete when the recheck fails", async () => {
+    setTTY(true);
+    const before = fixture("get");
+    before.data.monitor_id = "m1";
+    fetchSpy.mockResolvedValueOnce(respond(before)).mockResolvedValueOnce(respond(fixture("get_404"), 404));
+    confirmMock.mockResolvedValue(true);
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeDefined();
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "GET"]);
   });
 });

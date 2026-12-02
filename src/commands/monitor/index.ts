@@ -151,14 +151,21 @@ export function registerMonitor(program: Command): void {
       }
       const client = makeMonitorClient(g);
       if (!opts.yes) {
-        const m: any = (await call(false, () => client.monitors.get(id)))?.data;
-        // The prompt must describe the monitor that will be deleted.
-        if (!m || m.monitor_id !== id) {
-          throw new OctenValidationError(`not deleting: the lookup did not return monitor ${id}`);
+        const describe = async (): Promise<string> => {
+          const m: any = (await call(false, () => client.monitors.get(id)))?.data;
+          // The prompt must describe the monitor that will be deleted.
+          if (!m || m.monitor_id !== id) {
+            throw new OctenValidationError(`not deleting: the lookup did not return monitor ${id}`);
+          }
+          const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
+          return printableLine(`"${m.name}" (${m.monitor_id}, ${m.type}: ${what})`);
+        };
+        const shown = await describe();
+        if (!(await confirm(`Delete monitor ${shown}? This cannot be undone. [y/N] `))) throw new OctenCancelledError();
+        // Someone may have changed it while the prompt was open; the answer covers only what was shown.
+        if ((await describe()) !== shown) {
+          throw new OctenValidationError(`not deleting: monitor ${id} changed while you were confirming; run delete again`);
         }
-        const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
-        const question = printableLine(`Delete monitor "${m.name}" (${m.monitor_id}, ${m.type}: ${what})? This cannot be undone. [y/N] `);
-        if (!(await confirm(question))) throw new OctenCancelledError();
       }
       output(g, await call(true, () => client.monitors.delete(id)), renderDeleted);
     });
