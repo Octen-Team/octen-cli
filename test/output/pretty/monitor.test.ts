@@ -62,4 +62,8 @@ describe("run counts and field changes", () => {
     expect(text).toMatch(/price.*120.*99/);
     expect(text).not.toMatch(/blurb/);
   });
+  it("still lists a field whose changed flag is missing", () => {
+    const events = { code: 0, data: { events: [{ change_status: "changed", title: "T", changed: { price: { previous: 120, current: 99 } } }], next_cursor: "" } };
+    expect(renderEvents(events)).toMatch(/price.*120.*99/);
+  });
 });
