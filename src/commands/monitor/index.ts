@@ -1,13 +1,25 @@
 import type { Command } from "commander";
 import type Octen from "@octen.ai/sdk";
 import { chooseMode, emit } from "../../output/render.js";
-import { renderMonitor, renderMonitorList } from "../../output/pretty/monitor.js";
+import {
+  renderDeleted,
+  renderEvents,
+  renderMonitor,
+  renderMonitorList,
+  renderRun,
+  renderRuns,
+  renderTriggered,
+} from "../../output/pretty/monitor.js";
+import { OctenCancelledError, OctenValidationError } from "../../api/errors.js";
+import { confirm } from "./confirm.js";
 import { parseCsvOpt, parseIntOpt } from "../utils.js";
 import { makeMonitorClient } from "./client.js";
 import { annotateMonitorError } from "./errors.js";
 import {
   buildCreateParams,
+  buildEventsParams,
   buildListParams,
+  buildRunsParams,
   buildUpdateParams,
   needsTypeLookup,
   parseChoiceOpt,
@@ -125,4 +137,75 @@ export function registerMonitor(program: Command): void {
         output(g, await call(true, () => client.monitors.update(id, { status })), renderMonitor);
       });
   }
+
+  monitor
+    .command("delete")
+    .argument("<id>", "monitor id")
+    .description("Delete a monitor (cannot be undone); asks first unless --yes")
+    .option("--yes", "delete without asking (required when not run in a terminal)")
+    .action(async (id: string, opts: { yes?: boolean }, command: Command) => {
+      const g = globalsOf(command);
+      if (!opts.yes && !(process.stdin.isTTY && process.stdout.isTTY)) {
+        throw new OctenValidationError("not deleting: not running in a terminal, so pass --yes to confirm");
+      }
+      const client = makeMonitorClient(g);
+      if (!opts.yes) {
+        const m: any = (await call(false, () => client.monitors.get(id)))?.data ?? {};
+        const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
+        const question = `Delete monitor "${m.name}" (${m.monitor_id}, ${m.type}: ${what})? This cannot be undone. [y/N] `;
+        if (!(await confirm(question))) throw new OctenCancelledError();
+      }
+      output(g, await call(true, () => client.monitors.delete(id)), renderDeleted);
+    });
+
+  monitor
+    .command("trigger")
+    .argument("<id>", "monitor id")
+    .description("Run a monitor now, outside its schedule")
+    .action(async (id: string, _opts: unknown, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      output(g, await call(true, () => client.monitors.trigger(id)), renderTriggered);
+    });
+
+  monitor
+    .command("runs")
+    .argument("<id>", "monitor id")
+    .description("List a monitor's runs")
+    .option("--status <status>", "queued|processing|completed|skipped|failed",
+      parseChoiceOpt("--status", ["queued", "processing", "completed", "skipped", "failed"]))
+    .option("--only-changes", "only runs that found changes")
+    .option("--order-by <order>", "time_desc|time_asc", parseChoiceOpt("--order-by", ["time_desc", "time_asc"]))
+    .option("--limit <n>", "1-100", parseIntOpt("--limit"))
+    .option("--cursor <cursor>", "next_cursor from the previous page")
+    .action(async (id: string, opts: MonitorCliOptions, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      output(g, await call(false, () => client.monitors.listRuns(id, buildRunsParams(opts))), renderRuns);
+    });
+
+  monitor
+    .command("run")
+    .argument("<id>", "monitor id")
+    .argument("<run_id>", "run id")
+    .description("Show one run and its items")
+    .action(async (id: string, runId: string, _opts: unknown, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      output(g, await call(false, () => client.monitors.getRun(id, runId)), renderRun);
+    });
+
+  monitor
+    .command("events")
+    .argument("<id>", "monitor id")
+    .description("List a monitor's events: what it found")
+    .option("--run <run_id>", "only events from this run")
+    .option("--order-by <order>", "time_desc|time_asc", parseChoiceOpt("--order-by", ["time_desc", "time_asc"]))
+    .option("--limit <n>", "1-20", parseIntOpt("--limit"))
+    .option("--cursor <cursor>", "next_cursor from the previous page")
+    .action(async (id: string, opts: MonitorCliOptions, command: Command) => {
+      const g = globalsOf(command);
+      const client = makeMonitorClient(g);
+      output(g, await call(false, () => client.monitors.listEvents(id, buildEventsParams(opts))), renderEvents);
+    });
 }

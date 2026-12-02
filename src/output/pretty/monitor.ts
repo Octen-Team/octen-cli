@@ -67,3 +67,56 @@ export function renderMonitorList(data: any): string {
   if (body.next_cursor) lines.push(pc.dim(`next cursor: ${body.next_cursor}`));
   return lines.join("\n\n");
 }
+
+export function renderDeleted(data: any): string {
+  const d = unwrap(data) ?? {};
+  return `Deleted ${pc.bold(d.monitor_id ?? "")}.`;
+}
+
+export function renderTriggered(data: any): string {
+  const d = unwrap(data) ?? {};
+  return `Started run ${pc.bold(d.run_id ?? "")} (${d.status ?? "queued"}).`;
+}
+
+function runLine(r: any): string {
+  const counts = `${r.items_total ?? 0} items, ${r.items_changed ?? 0} changed, ${r.items_notified ?? 0} notified`;
+  const when = r.started_at ?? r.scheduled_at ?? "";
+  return `${pc.bold(r.run_id)}  ${r.status}${r.kind ? ` · ${r.kind}` : ""}  ${pc.dim(when)}\n  ${counts}`;
+}
+
+export function renderRuns(data: any): string {
+  const body = unwrap(data) ?? {};
+  const runs: any[] = body.runs ?? [];
+  if (!runs.length) return pc.dim("No runs.");
+  const lines = runs.map(runLine);
+  if (body.next_cursor) lines.push(pc.dim(`next cursor: ${body.next_cursor}`));
+  return lines.join("\n\n");
+}
+
+function changedLines(changed: any): string[] {
+  if (!changed || typeof changed !== "object") return [];
+  return Object.entries(changed).map(([field, c]: [string, any]) => `    ${field}: ${JSON.stringify(c?.previous)} -> ${JSON.stringify(c?.current)}`);
+}
+
+function eventLine(e: any): string {
+  const head = `${pc.bold(e.change_status ?? "")}  ${e.title ?? e.url ?? ""}`;
+  const lines = [head];
+  if (e.title && e.url) lines.push(`  ${pc.dim(e.url)}`);
+  if (e.detected_at) lines.push(`  ${pc.dim(e.detected_at)}`);
+  return [...lines, ...changedLines(e.changed)].join("\n");
+}
+
+export function renderRun(data: any): string {
+  const r = unwrap(data) ?? {};
+  const items: any[] = r.items ?? [];
+  return [runLine(r), ...items.map(eventLine)].join("\n\n");
+}
+
+export function renderEvents(data: any): string {
+  const body = unwrap(data) ?? {};
+  const events: any[] = body.events ?? [];
+  if (!events.length) return pc.dim("No events.");
+  const lines = events.map(eventLine);
+  if (body.next_cursor) lines.push(pc.dim(`next cursor: ${body.next_cursor}`));
+  return lines.join("\n\n");
+}

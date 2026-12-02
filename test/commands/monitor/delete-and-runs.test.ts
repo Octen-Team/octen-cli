@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OctenCancelledError, OctenValidationError, exitCodeFor } from "../../../src/api/errors.js";
+import { calls, fixture, respond, run } from "./helpers.js";
+
+const confirmMock = vi.hoisted(() => vi.fn<(q: string) => Promise<boolean>>());
+vi.mock("../../../src/commands/monitor/confirm.js", () => ({ confirm: confirmMock }));
+
+let fetchSpy: ReturnType<typeof vi.spyOn>;
+let out: string;
+const tty = { stdin: process.stdin.isTTY, stdout: process.stdout.isTTY };
+
+function setTTY(on: boolean) {
+  Object.defineProperty(process.stdin, "isTTY", { value: on, configurable: true });
+  Object.defineProperty(process.stdout, "isTTY", { value: on, configurable: true });
+}
+
+beforeEach(() => {
+  out = "";
+  confirmMock.mockReset();
+  fetchSpy = vi.spyOn(globalThis, "fetch");
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk: any) => {
+    out += String(chunk);
+    return true;
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  Object.defineProperty(process.stdin, "isTTY", { value: tty.stdin, configurable: true });
+  Object.defineProperty(process.stdout, "isTTY", { value: tty.stdout, configurable: true });
+});
+
+describe("monitor delete", () => {
+  it("refuses without --yes when not interactive, sending nothing", async () => {
+    setTTY(false);
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenValidationError);
+    expect(err.message).toMatch(/--yes/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(confirmMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the monitor and does not delete when the answer is no", async () => {
+    setTTY(true);
+    const get = fixture("get");
+    fetchSpy.mockImplementation(async () => respond(get));
+    confirmMock.mockResolvedValue(false);
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenCancelledError);
+    expect(err.message).toBe("Cancelled.");
+    expect(exitCodeFor(err)).toBe(1);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET"]);
+  });
+
+  it("deletes after a yes, and the question names the monitor", async () => {
+    setTTY(true);
+    const get = fixture("get");
+    fetchSpy.mockResolvedValueOnce(respond(get)).mockResolvedValueOnce(respond(fixture("delete")));
+    confirmMock.mockResolvedValue(true);
+    await run(["delete", "m1", "--json"]);
+    expect(calls(fetchSpy).map((c) => [c.method, c.url.pathname])).toEqual([
+      ["GET", "/monitors/m1"],
+      ["DELETE", "/monitors/m1"],
+    ]);
+    const question = confirmMock.mock.calls[0][0];
+    expect(question).toContain(get.data.name);
+    expect(question).toContain(get.data.monitor_id);
+  });
+
+  it("deletes straight away with --yes", async () => {
+    setTTY(true);
+    fetchSpy.mockImplementation(async () => respond(fixture("delete")));
+    await run(["delete", "m1", "--yes", "--json"]);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["DELETE"]);
+    expect(confirmMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("monitor trigger", () => {
+  it("posts to the trigger path without a body", async () => {
+    fetchSpy.mockImplementation(async () => respond(fixture("trigger")));
+    await run(["trigger", "m1", "--json"]);
+    const [c] = calls(fetchSpy);
+    expect([c.method, c.url.pathname, c.body]).toEqual(["POST", "/monitors/m1/trigger", undefined]);
+  });
+
+  it("explains 409103 and warns after a 5xx that the run may have started", async () => {
+    fetchSpy.mockImplementation(async () => respond({ code: 409103, msg: "Monitor is paused" }, 409));
+    const paused = await run(["trigger", "m1"]).catch((e) => e);
+    expect(paused.message).toContain("code 409103");
+    expect(paused.message).toMatch(/resume/);
+    fetchSpy.mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    const failed = await run(["trigger", "m1"]).catch((e) => e);
+    expect(failed.message).toMatch(/octen monitor list/);
+    expect(calls(fetchSpy).filter((c) => c.url.pathname.endsWith("/trigger"))).toHaveLength(2);
+  });
+});
+
+describe("monitor runs, run and events", () => {
+  it("maps the runs filters", async () => {
+    fetchSpy.mockImplementation(async () => respond(fixture("list_runs")));
+    await run(["runs", "m1", "--status", "completed", "--only-changes", "--order-by", "time_asc", "--json"]);
+    const [c] = calls(fetchSpy);
+    expect(c.url.pathname).toBe("/monitors/m1/runs");
+    expect(Object.fromEntries(c.url.searchParams)).toEqual({ status: "completed", only_changes: "true", order_by: "time_asc" });
+  });
+
+  it("gets one run", async () => {
+    fetchSpy.mockImplementation(async () => respond(fixture("get_run")));
+    await run(["run", "m1", "r1", "--json"]);
+    expect(calls(fetchSpy)[0].url.pathname).toBe("/monitors/m1/runs/r1");
+  });
+
+  it("maps the events filters", async () => {
+    fetchSpy.mockImplementation(async () => respond(fixture("list_events")));
+    await run(["events", "m1", "--run", "r1", "--limit", "20", "--json"]);
+    const [c] = calls(fetchSpy);
+    expect(c.url.pathname).toBe("/monitors/m1/events");
+    expect(Object.fromEntries(c.url.searchParams)).toEqual({ run_id: "r1", limit: "20" });
+  });
+
+  it("prints changed fields with their previous and current values", async () => {
+    const events = fixture("list_events");
+    events.data.events[0].changed = { price: { previous: 120, current: 99, changed: true } };
+    fetchSpy.mockImplementation(async () => respond(events));
+    await run(["events", "m1", "--pretty"]);
+    expect(out).toContain(events.data.events[0].title);
+    expect(out).toMatch(/price.*120.*99/);
+  });
+
+  it("prints runs one per line with their counts", async () => {
+    const runs = fixture("list_runs");
+    fetchSpy.mockImplementation(async () => respond(runs));
+    await run(["runs", "m1", "--pretty"]);
+    for (const r of runs.data.runs) {
+      expect(out).toContain(r.run_id);
+      expect(out).toContain(r.status);
+    }
+  });
+});
