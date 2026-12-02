@@ -134,6 +134,15 @@ describe("monitor update", () => {
     expect(out).toMatch(/only shown once/i);
   });
 
+  it("documents the 5-minute minimum interval (API reference, checked live 2026-12-02: 5m ok, 4m 400104)", () => {
+    const monitor = makeProgram().commands.find((c) => c.name() === "monitor")!;
+    for (const name of ["create", "update"]) {
+      const help = monitor.commands.find((c) => c.name() === name)!.helpInformation();
+      expect(help).toMatch(/--interval[\s\S]*5m-59m/);
+      expect(help).toMatch(/--cron[\s\S]*5 minutes/);
+    }
+  });
+
   it("says in its help that --metadata replaces the existing pairs", () => {
     const update = makeProgram().commands.find((c) => c.name() === "monitor")!.commands.find((c) => c.name() === "update")!;
     expect(update.helpInformation()).toMatch(/--metadata[\s\S]*replac/i);

@@ -1,13 +1,22 @@
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 
-/** Ask a yes/no question on the terminal; only "y" or "yes" counts as yes. */
-export async function confirm(question: string): Promise<boolean> {
+/** Ask a yes/no question; only "y" or "yes" counts as yes, and input that ends unanswered (Ctrl-D) is no. */
+export function confirm(
+  question: string,
+  io: { input: NodeJS.ReadableStream; output: NodeJS.WritableStream } = { input: process.stdin, output: process.stderr },
+): Promise<boolean> {
   // The prompt goes to stderr so stdout stays clean for output.
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    const answer = (await rl.question(question)).trim().toLowerCase();
-    return answer === "y" || answer === "yes";
-  } finally {
-    rl.close();
-  }
+  const rl = createInterface({ input: io.input, output: io.output });
+  return new Promise((resolve) => {
+    let answered = false;
+    rl.on("close", () => {
+      if (!answered) resolve(false);
+    });
+    rl.question(question, (answer) => {
+      answered = true;
+      rl.close();
+      const a = answer.trim().toLowerCase();
+      resolve(a === "y" || a === "yes");
+    });
+  });
 }

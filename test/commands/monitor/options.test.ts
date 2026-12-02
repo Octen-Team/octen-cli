@@ -182,3 +182,21 @@ describe("query builders", () => {
     expect(buildEventsParams({ run: "r1", orderBy: "time_asc", limit: 5 })).toEqual({ run_id: "r1", order_by: "time_asc", limit: 5 });
   });
 });
+
+describe("review fixes", () => {
+  it("accepts --timezone when the cron comes from --params", () => {
+    expect(buildCreateParams({ topic: "q", timezone: "UTC", params: { schedule: { cron: "0 9 * * *" } } })).toEqual({
+      type: "topic",
+      topic: { query: "q" },
+      schedule: { timezone: "UTC", cron: "0 9 * * *" },
+    });
+    expect(() => buildCreateParams({ topic: "q", timezone: "UTC" })).toThrow(OctenValidationError);
+  });
+
+  it("treats inherited property names as ordinary keys when merging --params", () => {
+    expect(buildCreateParams({ topic: "q", metadata: { team: "ops" }, params: { metadata: { constructor: "x" } } }).metadata).toEqual({
+      team: "ops",
+      constructor: "x",
+    });
+  });
+});

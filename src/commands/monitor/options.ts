@@ -96,7 +96,7 @@ function mergeParams(base: Obj, extra: Obj, path = ""): Obj {
   const out: Obj = { ...base };
   for (const [k, v] of Object.entries(extra)) {
     const p = path ? `${path}.${k}` : k;
-    if (!(k in out)) out[k] = v;
+    if (!Object.hasOwn(out, k)) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
     else if (isObj(out[k]) && isObj(v)) out[k] = mergeParams(out[k] as Obj, v, p);
     else throw new OctenValidationError(`--params sets ${p}, which another option already sets`);
   }
@@ -108,13 +108,19 @@ function setIf(o: Obj, key: string, v: unknown): void {
 }
 
 function schedule(o: MonitorCliOptions): Obj | undefined {
-  if (o.timezone !== undefined && o.cron === undefined) throw new OctenValidationError("--timezone needs --cron");
-  if (o.interval === undefined && o.cron === undefined) return undefined;
+  if (o.interval === undefined && o.cron === undefined && o.timezone === undefined) return undefined;
   const s: Obj = {};
   setIf(s, "interval", o.interval);
   setIf(s, "cron", o.cron);
   setIf(s, "timezone", o.timezone);
   return s;
+}
+
+// Checked on the merged request, so a cron given through --params counts.
+function checkSchedule(body: Obj): Obj {
+  const s = body.schedule as Obj | undefined;
+  if (s && s.timezone !== undefined && s.cron === undefined) throw new OctenValidationError("--timezone needs --cron");
+  return body;
 }
 
 function typeSettings(o: MonitorCliOptions, type: MonitorType): Obj | undefined {
@@ -154,7 +160,7 @@ export function buildCreateParams(o: MonitorCliOptions): MonitorCreateParams {
   const body: Obj = { type, [type]: typeSettings(o, type) };
   common(o, body);
   if (o.webhook !== undefined) body.webhook = { url: o.webhook };
-  return (o.params ? mergeParams(body, o.params) : body) as MonitorCreateParams;
+  return checkSchedule(o.params ? mergeParams(body, o.params) : body) as MonitorCreateParams;
 }
 
 export function needsTypeLookup(o: MonitorCliOptions): boolean {
@@ -183,7 +189,7 @@ export function buildUpdateParams(o: MonitorCliOptions, type: MonitorType | unde
     if (f in body) throw new OctenValidationError(`--clear ${f} conflicts with setting ${f}`);
     body[f] = null;
   }
-  const merged = o.params ? mergeParams(body, o.params) : body;
+  const merged = checkSchedule(o.params ? mergeParams(body, o.params) : body);
   if (Object.keys(merged).length === 0) throw new OctenValidationError("nothing to update: give at least one option");
   return merged as MonitorUpdateParams;
 }

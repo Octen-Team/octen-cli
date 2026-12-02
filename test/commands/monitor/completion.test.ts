@@ -37,6 +37,8 @@ describe("completion of monitor subcommands", () => {
     expect(bashComplete(["octen", "monitor", "delete", "--y"])).toEqual(["--yes"]);
     expect(bashComplete(["octen", "monitor", "create", "--include-d"])).toEqual(["--include-domains"]);
     expect(bashComplete(["octen", "monitor", "create", "--topic", "q", "--na"])).toEqual(["--name"]);
+    expect(bashComplete(["octen", "monitor", "--api-key", "my-key", "delete", "--y"])).toEqual(["--yes"]);
+    expect(bashComplete(["octen", "--api-key", "my-key", "monitor", ""])).toEqual(expect.arrayContaining(["create", "delete"]));
   });
 
   it("bash keeps completing flat commands as before", () => {

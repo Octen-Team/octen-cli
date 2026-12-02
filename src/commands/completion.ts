@@ -13,6 +13,8 @@ interface CompletionModel {
   subcommands: string[];
   /** Global flags in `--flag` / `-f` form. */
   globalFlags: string[];
+  /** Global flags that take a value, whose value is not a command name. */
+  globalValueFlags: string[];
   /** Map of subcommand name → its flags in `--flag` / `-f` form. */
   subFlags: Record<string, string[]>;
   /** Commands with their own subcommands (`octen monitor create`): name → second-level names and flags. */
@@ -43,7 +45,8 @@ function buildModel(program: Command): CompletionModel {
       groups[cmd.name()] = { subcommands: cmd.commands.map((c) => c.name()), subFlags: inner };
     }
   }
-  return { subcommands, globalFlags, subFlags, groups };
+  const globalValueFlags = flagsFor(program.options.filter((o) => o.required || o.optional));
+  return { subcommands, globalFlags, globalValueFlags, subFlags, groups };
 }
 
 // `case` branches shared by the bash function and the native zsh file. A group nests a
@@ -75,15 +78,18 @@ function bashFunction(model: CompletionModel): string {
 
   // Build the case branches for per-subcommand flag completion.
   const branches = caseBranches(model, '"$sub2"');
+  const valueFlags = model.globalValueFlags.length ? `      ${model.globalValueFlags.join("|")}) skip=1 ;;\n` : "";
 
   return `_octen() {
-  local cur sub sub2 i opts
+  local cur sub sub2 i opts skip
   cur="\${COMP_WORDS[COMP_CWORD]}"
   sub=""
   sub2=""
+  skip=0
   for (( i=1; i < COMP_CWORD; i++ )); do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "\${COMP_WORDS[i]}" in
-      -*) ;;
+${valueFlags}      -*) ;;
       *) if [ -z "$sub" ]; then sub="\${COMP_WORDS[i]}"; elif [ -z "$sub2" ]; then sub2="\${COMP_WORDS[i]}"; fi ;;
     esac
   done
@@ -180,18 +186,21 @@ function zshCompletionFile(model: CompletionModel): string {
   const subs = model.subcommands.join(" ");
   const globals = model.globalFlags.join(" ");
   const branches = caseBranches(model, "$sub2");
+  const valueFlags = model.globalValueFlags.length ? `      ${model.globalValueFlags.join("|")}) skip=1 ;;\n` : "";
 
   return `#compdef octen
 # octen zsh completion (native, fpath-autoloaded). Do not edit by hand;
 # regenerate with: octen completion zsh --install
 _octen() {
-  local cur sub sub2 i opts
+  local cur sub sub2 i opts skip
   cur=\${words[CURRENT]}
   sub=""
   sub2=""
+  skip=0
   for (( i = 2; i < CURRENT; i++ )); do
+    if [[ $skip == 1 ]]; then skip=0; continue; fi
     case \${words[i]} in
-      -*) ;;
+${valueFlags}      -*) ;;
       *) if [[ -z $sub ]]; then sub=\${words[i]}; elif [[ -z $sub2 ]]; then sub2=\${words[i]}; fi ;;
     esac
   done

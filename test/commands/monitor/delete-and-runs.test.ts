@@ -7,11 +7,12 @@ vi.mock("../../../src/commands/monitor/confirm.js", () => ({ confirm: confirmMoc
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 let out: string;
-const tty = { stdin: process.stdin.isTTY, stdout: process.stdout.isTTY };
+const tty = { stdin: process.stdin.isTTY, stdout: process.stdout.isTTY, stderr: process.stderr.isTTY };
 
 function setTTY(on: boolean) {
   Object.defineProperty(process.stdin, "isTTY", { value: on, configurable: true });
   Object.defineProperty(process.stdout, "isTTY", { value: on, configurable: true });
+  Object.defineProperty(process.stderr, "isTTY", { value: on, configurable: true });
 }
 
 beforeEach(() => {
@@ -28,6 +29,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   Object.defineProperty(process.stdin, "isTTY", { value: tty.stdin, configurable: true });
   Object.defineProperty(process.stdout, "isTTY", { value: tty.stdout, configurable: true });
+  Object.defineProperty(process.stderr, "isTTY", { value: tty.stderr, configurable: true });
 });
 
 describe("monitor delete", () => {
@@ -136,5 +138,28 @@ describe("monitor runs, run and events", () => {
       expect(out).toContain(r.run_id);
       expect(out).toContain(r.status);
     }
+  });
+});
+
+describe("review fixes", () => {
+  it("refuses to delete when stderr is not a terminal, since the prompt would be invisible", async () => {
+    setTTY(true);
+    Object.defineProperty(process.stderr, "isTTY", { value: false, configurable: true });
+    try {
+      const err = await run(["delete", "m1"]).catch((e) => e);
+      expect(err).toBeInstanceOf(OctenValidationError);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(process.stderr, "isTTY", { value: tty.stderr, configurable: true });
+    }
+  });
+
+  it("escapes control characters in event titles", async () => {
+    const events = fixture("list_events");
+    events.data.events[0].title = "evil\u001b[2Jtitle";
+    fetchSpy.mockImplementation(async () => respond(events));
+    await run(["events", "m1", "--pretty"]);
+    expect(out).not.toContain("\u001b[2J");
+    expect(out).toContain("evil");
   });
 });

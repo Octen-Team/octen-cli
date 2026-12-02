@@ -578,7 +578,7 @@ octen monitor delete mon_123
 | `runs <id>` / `run <id> <run_id>` | List runs, or show one with its items |
 | `events <id>` | What it found (`--run`, `--order-by`, `--limit` 1–20, `--cursor`) |
 
-Options of `create` and `update`: `--topic` or `--page` (repeatable), `--field name:type[:description]` (type `string`, `number` or `boolean`, repeatable), `--include-domains` / `--exclude-domains` (topic monitors), `--name`, `--condition`, `--interval` (`1h`–`100h` or `1d`–`30d`; the API runs it hourly when unset) or `--cron` with `--timezone`, `--webhook`, `--email` (repeatable), `--metadata key=value` (repeatable), and `--params '<json>'` or `--params @file.json` for any other request field. `update` also takes `--status`, `--clear condition,webhook,email,metadata` and `--rotate-secret`; its `--metadata` replaces all existing pairs.
+Options of `create` and `update`: `--topic` or `--page` (repeatable), `--field name:type[:description]` (type `string`, `number` or `boolean`, repeatable), `--include-domains` / `--exclude-domains` (topic monitors), `--name`, `--condition`, `--interval` (`5m`–`59m`, `1h`–`100h` or `1d`–`30d`; the API runs it hourly when unset) or `--cron` with `--timezone`, `--webhook`, `--email` (repeatable), `--metadata key=value` (repeatable), and `--params '<json>'` or `--params @file.json` for any other request field. `update` also takes `--status`, `--clear condition,webhook,email,metadata` and `--rotate-secret`; its `--metadata` replaces all existing pairs.
 
 **Deleting asks first.** In a terminal, `delete` shows the monitor and waits for `y`. In a script or pipe it refuses (exit 2) unless you pass `--yes`.
 

@@ -12,6 +12,7 @@ import {
 } from "../../output/pretty/monitor.js";
 import { OctenCancelledError, OctenValidationError } from "../../api/errors.js";
 import { confirm } from "./confirm.js";
+import { printableLine } from "../../util/terminalText.js";
 import { parseCsvOpt, parseIntOpt } from "../utils.js";
 import { makeMonitorClient } from "./client.js";
 import { annotateMonitorError } from "./errors.js";
@@ -60,8 +61,8 @@ function addSettingOptions(cmd: Command, update: boolean): Command {
     .option("--exclude-domains <list>", "topic monitors: comma list of domains to leave out", parseCsvOpt("--exclude-domains"))
     .option("--name <name>", "monitor name")
     .option("--condition <text>", "when to notify, in plain language")
-    .option("--interval <every>", "1h-100h or 1d-30d" + (update ? "" : " (default 1h)"))
-    .option("--cron <expr>", "cron schedule instead of --interval, runs at least 1 hour apart")
+    .option("--interval <every>", "5m-59m, 1h-100h or 1d-30d" + (update ? "" : " (default 1h)"))
+    .option("--cron <expr>", "cron schedule instead of --interval, runs at least 5 minutes apart")
     .option("--timezone <tz>", "IANA time zone for --cron (default UTC)")
     .option("--webhook <url>", "https URL to push events to")
     .option("--email <address>", "email address for notifications, repeatable", collect)
@@ -145,14 +146,14 @@ export function registerMonitor(program: Command): void {
     .option("--yes", "delete without asking (required when not run in a terminal)")
     .action(async (id: string, opts: { yes?: boolean }, command: Command) => {
       const g = globalsOf(command);
-      if (!opts.yes && !(process.stdin.isTTY && process.stdout.isTTY)) {
+      if (!opts.yes && !(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY)) {
         throw new OctenValidationError("not deleting: not running in a terminal, so pass --yes to confirm");
       }
       const client = makeMonitorClient(g);
       if (!opts.yes) {
         const m: any = (await call(false, () => client.monitors.get(id)))?.data ?? {};
         const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
-        const question = `Delete monitor "${m.name}" (${m.monitor_id}, ${m.type}: ${what})? This cannot be undone. [y/N] `;
+        const question = printableLine(`Delete monitor "${m.name}" (${m.monitor_id}, ${m.type}: ${what})? This cannot be undone. [y/N] `);
         if (!(await confirm(question))) throw new OctenCancelledError();
       }
       output(g, await call(true, () => client.monitors.delete(id)), renderDeleted);
