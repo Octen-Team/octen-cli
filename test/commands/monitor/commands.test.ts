@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OctenAPIError as SdkAPIError } from "@octen.ai/sdk";
 import { OctenValidationError, exitCodeFor } from "../../../src/api/errors.js";
-import { calls, fixture, makeProgram, respond, run } from "./helpers.js";
+import { calls, fixture, makeProgram, respond, run, withId } from "./helpers.js";
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 let out: string;
@@ -101,7 +101,7 @@ describe("monitor get", () => {
 
 describe("monitor update", () => {
   it("sends one PATCH with only the given fields", async () => {
-    fetchSpy.mockImplementation(async () => respond(fixture("update_pause")));
+    fetchSpy.mockImplementation(async () => respond(withId(fixture("update_pause"), "m1")));
     await run(["update", "m1", "--name", "n", "--json"]);
     const c = calls(fetchSpy);
     expect(c).toHaveLength(1);
@@ -112,7 +112,7 @@ describe("monitor update", () => {
   it("looks up the type, then writes --field under it", async () => {
     const page = fixture("get");
     page.data.type = "page";
-    fetchSpy.mockResolvedValueOnce(respond(page)).mockResolvedValueOnce(respond(fixture("update_pause")));
+    fetchSpy.mockResolvedValueOnce(respond(page)).mockResolvedValueOnce(respond(withId(fixture("update_pause"), "m1")));
     await run(["update", "m1", "--field", "price:number", "--json"]);
     const c = calls(fetchSpy);
     expect(c.map((x) => x.method)).toEqual(["GET", "PATCH"]);
@@ -128,7 +128,7 @@ describe("monitor update", () => {
   });
 
   it("flags the rotated secret in pretty output", async () => {
-    fetchSpy.mockImplementation(async () => respond(fixture("update_rotate")));
+    fetchSpy.mockImplementation(async () => respond(withId(fixture("update_rotate"), "m1")));
     await run(["update", "m1", "--rotate-secret", "--pretty"]);
     expect(calls(fetchSpy)[0].body).toEqual({ webhook: { rotate_secret: true } });
     expect(out).toMatch(/only shown once/i);
@@ -151,7 +151,7 @@ describe("monitor update", () => {
 
 describe("monitor pause and resume", () => {
   it("send the status", async () => {
-    fetchSpy.mockImplementation(async () => respond(fixture("update_pause")));
+    fetchSpy.mockImplementation(async () => respond(withId(fixture("update_pause"), "m1")));
     await run(["pause", "m1", "--json"]);
     await run(["resume", "m1", "--json"]);
     expect(calls(fetchSpy).map((c) => [c.method, c.url.pathname, c.body])).toEqual([

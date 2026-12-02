@@ -52,9 +52,10 @@ export async function call<T>(write: boolean, fn: () => Promise<T>, check?: stri
   }
 }
 
-/** Require the field a write must return before reporting success. */
-function written<T>(res: T, field: string, check?: string): T {
-  if (!(res as any)?.data?.[field]) throw incompleteReply(field, check);
+/** Require the field a write must return (and, for an existing monitor, its own id) before reporting success. */
+function written<T>(res: T, field: string, check?: string, expectedId?: string): T {
+  const value = (res as any)?.data?.[field];
+  if (!value || (expectedId !== undefined && value !== expectedId)) throw incompleteReply(`${field}${expectedId ? ` ${expectedId}` : ""}`, check);
   return res;
 }
 
@@ -130,7 +131,10 @@ export function registerMonitor(program: Command): void {
         type = (current as any)?.data?.type;
       }
       const params = buildUpdateParams(opts, type);
-      output(g, written(await call(true, () => client.monitors.update(id, params)), "monitor_id"), renderMonitor);
+      const updated = written(await call(true, () => client.monitors.update(id, params)), "monitor_id", undefined, id);
+      // After a rotation the old secret may already be invalid, so a reply without the new one is not a success.
+      if ((params as any).webhook?.rotate_secret && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret");
+      output(g, updated, renderMonitor);
     });
 
   for (const [name, status] of [["pause", "paused"], ["resume", "active"]] as const) {
@@ -141,7 +145,7 @@ export function registerMonitor(program: Command): void {
       .action(async (id: string, _opts: unknown, command: Command) => {
         const g = globalsOf(command);
         const client: Octen = makeMonitorClient(g);
-        output(g, written(await call(true, () => client.monitors.update(id, { status })), "monitor_id"), renderMonitor);
+        output(g, written(await call(true, () => client.monitors.update(id, { status })), "monitor_id", undefined, id), renderMonitor);
       });
   }
 
@@ -173,7 +177,7 @@ export function registerMonitor(program: Command): void {
           throw new OctenValidationError(`not deleting: monitor ${id} changed while you were confirming; run delete again`);
         }
       }
-      output(g, written(await call(true, () => client.monitors.delete(id)), "monitor_id"), renderDeleted);
+      output(g, written(await call(true, () => client.monitors.delete(id)), "monitor_id", undefined, id), renderDeleted);
     });
 
   monitor

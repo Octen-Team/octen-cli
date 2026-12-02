@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OctenCancelledError, OctenValidationError, exitCodeFor } from "../../../src/api/errors.js";
-import { calls, fixture, respond, run } from "./helpers.js";
+import { calls, fixture, respond, run, withId } from "./helpers.js";
 
 const confirmMock = vi.hoisted(() => vi.fn<(q: string) => Promise<boolean>>());
 vi.mock("../../../src/commands/monitor/confirm.js", () => ({ confirm: confirmMock }));
@@ -62,7 +62,7 @@ describe("monitor delete", () => {
     fetchSpy
       .mockResolvedValueOnce(respond(get))
       .mockResolvedValueOnce(respond(get))
-      .mockResolvedValueOnce(respond(fixture("delete")));
+      .mockResolvedValueOnce(respond(withId(fixture("delete"), "m1")));
     confirmMock.mockResolvedValue(true);
     await run(["delete", "m1", "--json"]);
     expect(calls(fetchSpy).map((c) => [c.method, c.url.pathname])).toEqual([
@@ -77,7 +77,7 @@ describe("monitor delete", () => {
 
   it("deletes straight away with --yes", async () => {
     setTTY(true);
-    fetchSpy.mockImplementation(async () => respond(fixture("delete")));
+    fetchSpy.mockImplementation(async () => respond(withId(fixture("delete"), "m1")));
     await run(["delete", "m1", "--yes", "--json"]);
     expect(calls(fetchSpy).map((c) => c.method)).toEqual(["DELETE"]);
     expect(confirmMock).not.toHaveBeenCalled();
@@ -240,5 +240,33 @@ describe("round 9 fixes", () => {
     const err = await run(["create", "--topic", "q"]).catch((e) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toMatch(/may already have taken effect/);
+  });
+});
+
+describe("round 10 fixes", () => {
+  it("fails a rotation whose reply has no new secret", async () => {
+    const reply = fixture("update_rotate");
+    reply.data.monitor_id = "m1";
+    delete reply.data.webhook.secret;
+    fetchSpy.mockImplementation(async () => respond(reply));
+    const err = await run(["update", "m1", "--rotate-secret"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toMatch(/secret/);
+    expect(exitCodeFor(err)).toBe(1);
+  });
+
+  it("fails a delete whose reply names another monitor", async () => {
+    fetchSpy.mockImplementation(async () => respond({ code: 0, msg: "success", request_id: "r", data: { monitor_id: "mon_other", status: "deleted" } }));
+    const err = await run(["delete", "m1", "--yes"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toMatch(/may already have taken effect/);
+  });
+
+  it("fails an update whose reply names another monitor", async () => {
+    const reply = fixture("update_pause");
+    reply.data.monitor_id = "mon_other";
+    fetchSpy.mockImplementation(async () => respond(reply));
+    const err = await run(["pause", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
   });
 });

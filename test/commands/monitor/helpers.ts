@@ -9,6 +9,12 @@ export function fixture(name: string): any {
   return JSON.parse(readFileSync(join(__dirname, "../../fixtures/monitors", `${name}.json`), "utf8"));
 }
 
+/** A fixture whose monitor_id is the id the command asked for (write replies must echo it). */
+export function withId(f: any, id: string): any {
+  f.data.monitor_id = id;
+  return f;
+}
+
 /** A fresh Response per call: the SDK reads each body once. */
 export function respond(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
