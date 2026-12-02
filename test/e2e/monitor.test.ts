@@ -23,13 +23,26 @@ function ok(args: string[]) {
 
 let id = "";
 let deleted = false;
+let pageId = "";
+let pageDeleted = false;
 
 afterAll(() => {
-  if (!id || deleted) return;
-  const r = cli("delete", id, "--yes");
-  // A billed monitor left on a shared account must be visible in the output.
-  if (r.code !== 0 && !r.err.includes("404101")) console.error(`cleanup failed for ${id}: ${r.err}`);
+  for (const [mid, done] of [[id, deleted], [pageId, pageDeleted]] as const) {
+    if (!mid || done) continue;
+    const r = cli("delete", mid, "--yes");
+    // A billed monitor left on a shared account must be visible in the output.
+    if (r.code !== 0 && !r.err.includes("404101")) console.error(`cleanup failed for ${mid}: ${r.err}`);
+  }
 });
+
+async function waitFirstRun(mid: string, runId: string): Promise<string> {
+  let status = "";
+  for (let i = 0; i < 60 && !["completed", "skipped", "failed"].includes(status); i++) {
+    status = ok(["run", mid, runId, "--json"]).json().data.status;
+    if (!["completed", "skipped", "failed"].includes(status)) await new Promise((r) => setTimeout(r, 5000));
+  }
+  return status;
+}
 
 describe.skipIf(!enabled)("live: octen monitor", () => {
   it("runs the whole lifecycle", { timeout: 600_000 }, async () => {
@@ -80,5 +93,41 @@ describe.skipIf(!enabled)("live: octen monitor", () => {
     const gone = cli("get", id);
     expect(gone.code).toBe(1);
     expect(gone.err).toContain("code 404101");
+  });
+
+  it("covers page monitors, --field, --params, --cron, --email and the type lookup on update", { timeout: 600_000 }, async () => {
+    // A weekly cron, no webhook, and email only between the first run and its removal: nothing is delivered.
+    const created = ok([
+      "create", "--page", "https://example.com/", "--name", `${NAME} page`,
+      "--field", "heading:string:The main heading of the page",
+      "--cron", "0 9 * * 1", "--timezone", "Asia/Shanghai",
+      "--params", '{"condition":"the main heading changes"}',
+      "--json",
+    ]).json();
+    pageId = created.data.monitor_id;
+    expect(created.data.type).toBe("page");
+    expect(created.data.page.urls).toEqual(["https://example.com/"]);
+    expect(created.data.page.output_schema.map((f: any) => [f.field_name, f.field_type])).toEqual([["heading", "string"]]);
+    expect(created.data.schedule).toMatchObject({ cron: "0 9 * * 1", timezone: "Asia/Shanghai" });
+    expect(created.data.condition).toBe("the main heading changes");
+    expect(["completed", "skipped", "failed"]).toContain(await waitFirstRun(pageId, created.data.first_run_id));
+
+    // --field on update looks up the type and writes under page; a topic-only option is refused locally.
+    ok(["update", pageId, "--field", "title:string", "--json"]);
+    expect(ok(["get", pageId, "--json"]).json().data.page.output_schema.map((f: any) => f.field_name)).toEqual(["title"]);
+    const refused = cli("update", pageId, "--include-domains", "example.com");
+    expect(refused.code).toBe(2);
+
+    ok(["update", pageId, "--email", "you@example.com", "--json"]);
+    expect(ok(["get", pageId, "--json"]).json().data.email?.to).toEqual(["you@example.com"]);
+    ok(["update", pageId, "--clear", "email", "--json"]);
+    expect(ok(["get", pageId, "--json"]).json().data.email).toBeUndefined();
+
+    const pretty = ok(["get", pageId, "--pretty"]).out;
+    expect(pretty).toContain("pages: https://example.com/");
+    expect(pretty).toContain("cron 0 9 * * 1 (Asia/Shanghai)");
+
+    expect(ok(["delete", pageId, "--yes", "--json"]).json().data.status).toBe("deleted");
+    pageDeleted = true;
   });
 });
