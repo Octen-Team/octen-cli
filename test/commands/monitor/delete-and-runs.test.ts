@@ -306,4 +306,12 @@ describe("round 11 fixes", () => {
     const failed = await run(["update", "m1", "--rotate-secret"]).catch((e) => e);
     expect(failed.message).toMatch(/old secret may already be invalid/i);
   });
+
+  it("explains how to recover the secret when a webhook URL update has an unknown outcome", async () => {
+    fetchSpy.mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    const err = await run(["update", "m1", "--webhook", "https://example.com/h"]).catch((e) => e);
+    expect(err.message).toMatch(/newly added/i);
+    expect(err.message).toMatch(/--rotate-secret/);
+    expect(calls(fetchSpy).filter((c) => c.method === "PATCH")).toHaveLength(1);
+  });
 });

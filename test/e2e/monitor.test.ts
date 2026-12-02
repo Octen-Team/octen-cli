@@ -25,6 +25,8 @@ let id = "";
 let deleted = false;
 let pageId = "";
 let pageDeleted = false;
+// Names whose create was sent: an unknown outcome may still leave a billed monitor, which is never retried or guessed at.
+const attempted: [string, () => string][] = [];
 
 afterAll(() => {
   for (const [mid, done] of [[id, deleted], [pageId, pageDeleted]] as const) {
@@ -32,6 +34,9 @@ afterAll(() => {
     const r = cli("delete", mid, "--yes");
     // A billed monitor left on a shared account must be visible in the output.
     if (r.code !== 0 && !r.err.includes("404101")) console.error(`cleanup failed for ${mid}: ${r.err}`);
+  }
+  for (const [name, idOf] of attempted) {
+    if (!idOf()) console.error(`create of "${name}" had an unknown outcome: check \`octen monitor list --name "${name}"\` and delete it by hand if it exists`);
   }
 });
 
@@ -47,6 +52,7 @@ async function waitFirstRun(mid: string, runId: string): Promise<string> {
 describe.skipIf(!enabled)("live: octen monitor", () => {
   it("runs the whole lifecycle", { timeout: 600_000 }, async () => {
     // Create without a webhook and with a 30-day interval, so nothing is delivered and no scheduled run happens.
+    attempted.push([NAME, () => id]);
     const created = ok(["create", "--topic", "solid-state battery breakthroughs", "--name", NAME, "--interval", "30d", "--json"]).json();
     id = created.data.monitor_id;
     const firstRun = created.data.first_run_id;
@@ -97,6 +103,7 @@ describe.skipIf(!enabled)("live: octen monitor", () => {
 
   it("covers page monitors, --field, --params, --cron, --email and the type lookup on update", { timeout: 600_000 }, async () => {
     // A weekly cron, no webhook, and email only between the first run and its removal: nothing is delivered.
+    attempted.push([`${NAME} page`, () => pageId]);
     const created = ok([
       "create", "--page", "https://example.com/", "--name", `${NAME} page`,
       "--field", "heading:string:The main heading of the page",

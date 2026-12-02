@@ -113,7 +113,12 @@ function eventLine(e: any): string {
   const lines = [head];
   if (e.title && e.url) lines.push(`  ${pc.dim(t(e.url))}`);
   if (e.detected_at) lines.push(`  ${pc.dim(t(e.detected_at))}`);
-  return [...lines, ...changedLines(e.changed)].join("\n");
+  const changes = changedLines(e.changed);
+  // A baseline or new item has no diff; show what was extracted instead.
+  const extracted = !changes.length && e.fields && typeof e.fields === "object"
+    ? Object.entries(e.fields).map(([field, v]) => `    ${t(field)}: ${t(JSON.stringify(v))}`)
+    : [];
+  return [...lines, ...changes, ...extracted].join("\n");
 }
 
 export function renderRun(data: any): string {

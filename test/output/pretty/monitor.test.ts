@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderEvents, renderMonitor, renderMonitorList, renderRuns } from "../../../src/output/pretty/monitor.js";
+import { renderEvents, renderMonitor, renderMonitorList, renderRun, renderRuns } from "../../../src/output/pretty/monitor.js";
 import { fixture } from "../../commands/monitor/helpers.js";
 
 describe("renderMonitor", () => {
@@ -61,6 +61,12 @@ describe("run counts and field changes", () => {
     const text = renderEvents(events);
     expect(text).toMatch(/price.*120.*99/);
     expect(text).not.toMatch(/blurb/);
+  });
+  it("shows the extracted fields when an event has no field changes (API: fields)", () => {
+    const events = { code: 0, data: { events: [{ change_status: "new", title: "T", fields: { price: 849 } }], next_cursor: "" } };
+    expect(renderEvents(events)).toMatch(/price.*849/);
+    const run = { code: 0, data: { run_id: "r1", status: "completed", items: [{ change_status: "new", url: "https://e.example", fields: { price: 849 } }] } };
+    expect(renderRun(run)).toMatch(/price.*849/);
   });
   it("still lists a field whose changed flag is missing", () => {
     const events = { code: 0, data: { events: [{ change_status: "changed", title: "T", changed: { price: { previous: 120, current: 99 } } }], next_cursor: "" } };

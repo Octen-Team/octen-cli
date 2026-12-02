@@ -147,7 +147,11 @@ export function registerMonitor(program: Command): void {
       const rotationCheck =
         "The rotation may already have happened and the old secret may already be invalid; no endpoint returns the secret, " +
         "so do not retry blindly: rotate once more on purpose and update your receiver with the new secret.";
-      const updated = written(await call(true, () => client.monitors.update(id, params), rotating ? rotationCheck : undefined), "monitor_id", rotating ? rotationCheck : undefined, id);
+      const urlCheck =
+        `Check with \`octen monitor get ${id}\` whether webhook.url changed. If the webhook was newly added, its one-time secret ` +
+        "was lost with the reply and cannot be read back: rotate it on purpose with --rotate-secret and update your receiver.";
+      const advice = rotating ? rotationCheck : (params as any).webhook?.url ? urlCheck : undefined;
+      const updated = written(await call(true, () => client.monitors.update(id, params), advice), "monitor_id", advice, id);
       if (rotating && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret", rotationCheck);
       output(g, updated, renderMonitor);
     });
