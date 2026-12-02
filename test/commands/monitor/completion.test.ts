@@ -71,6 +71,12 @@ describe("completion of monitor subcommands", () => {
     expect(bashComplete(["octen", "extract", "--que"], ["octen", "extract", "--que"], "octen extract \\\n--que")).toEqual(["--query"]);
   });
 
+  it("bash finds a subcommand that is on a continued line", () => {
+    expect(
+      bashComplete(["octen", "monitor", "delete", "--y"], ["octen", "monitor", "delete", "--y"], "octen monitor \\\ndelete --y"),
+    ).toEqual(["--yes"]);
+  });
+
   it("bash keeps completing flat commands as before", () => {
     expect(bashComplete(["octen", "extract", "--que"])).toEqual(["--query"]);
     expect(bashComplete(["octen", "mon"])).toEqual(["monitor"]);

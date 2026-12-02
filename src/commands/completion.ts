@@ -91,6 +91,8 @@ function bashFunction(model: CompletionModel, lineScan = true): string {
   skip=0
   # COMP_WORDS also splits at = and :, so find the commands in the line split at spaces only.
   line="\${COMP_LINE:0:COMP_POINT}"
+  line="\${line//\\\\$'\\n'/ }"
+  line="\${line//$'\\n'/ }"
   IFS=$' \\t' read -ra words <<< "$line"
   n=\${#words[@]}
   [[ -z "$line" || "$line" == *[[:space:]] ]] && n=$((n+1))

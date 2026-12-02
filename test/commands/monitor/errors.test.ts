@@ -76,3 +76,10 @@ describe("annotateMonitorError, 2xx with a business code", () => {
     expect((annotateMonitorError(err, true) as Error).message).not.toMatch(/may already have taken effect/);
   });
 });
+
+describe("annotateMonitorError, 408", () => {
+  it("warns on a write that got HTTP 408, which the SDK reports as a plain API error", () => {
+    const err = new OctenAPIError({ status: 408, code: null, requestId: null, body: null, message: "Request Timeout" });
+    expect((annotateMonitorError(err, true) as Error).message).toMatch(/may already have taken effect/);
+  });
+});

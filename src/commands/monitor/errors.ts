@@ -29,7 +29,9 @@ export function annotateMonitorError(err: unknown, write: boolean, check = DEFAU
   }
   // A connection error does not say whether the request was sent, and an unreadable 2xx means it was applied.
   const unreadableSuccess = err instanceof OctenAPIError && err.status >= 200 && err.status < 300 && err.code === null;
-  if (write && (err instanceof OctenTimeoutError || err instanceof OctenConnectionError || err instanceof OctenServerError || unreadableSuccess)) {
+  // The SDK reports a 408 as a plain API error, but the request may have been applied.
+  const timedOut = err instanceof OctenAPIError && err.status === 408;
+  if (write && (err instanceof OctenTimeoutError || err instanceof OctenConnectionError || err instanceof OctenServerError || unreadableSuccess || timedOut)) {
     lines.push(MAY_HAVE_APPLIED(check));
   }
   err.message = lines.join("\n");
