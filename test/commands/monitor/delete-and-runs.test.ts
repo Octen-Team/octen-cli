@@ -345,6 +345,15 @@ describe("round 11 fixes", () => {
     expect(calls(fetchSpy).filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("asks to check the URL first when a combined URL change and rotation has an unknown outcome", async () => {
+    fetchSpy
+      .mockResolvedValueOnce(respond(withId(fixture("get"), "m1")))
+      .mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    const err = await run(["update", "m1", "--webhook", "https://example.com/new", "--rotate-secret"]).catch((e) => e);
+    expect(err.message).toMatch(/webhook\.url/);
+    expect(err.message).toMatch(/--webhook https:\/\/example\.com\/new/);
+  });
+
   it("accepts a URL change of an existing webhook without a secret in the reply", async () => {
     const before = withId(fixture("get"), "m1");
     before.data.webhook = { url: "https://example.com/old" };

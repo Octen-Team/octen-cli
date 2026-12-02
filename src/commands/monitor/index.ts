@@ -151,9 +151,14 @@ export function registerMonitor(program: Command): void {
       const rotating = Boolean((params as any).webhook?.rotate_secret);
       const adding = Boolean((params as any).webhook?.url) && current !== undefined && !current?.data?.webhook?.url;
       // A rotation cannot be read back (no endpoint returns the secret), so an unknown outcome needs its own advice.
+      const newUrl: string | undefined = (params as any).webhook?.url;
       const rotationCheck =
         "The rotation may already have happened and the old secret may already be invalid; no endpoint returns the secret, " +
-        "so do not retry blindly: rotate once more on purpose and update your receiver with the new secret.";
+        "so do not retry blindly: " +
+        (newUrl
+          ? `check with \`octen monitor get ${id}\` whether webhook.url changed, then rotate once more on purpose ` +
+            `(add --webhook ${newUrl} if it did not) and update your receiver with the new secret.`
+          : "rotate once more on purpose and update your receiver with the new secret.");
       const urlCheck =
         `Check with \`octen monitor get ${id}\` whether webhook.url changed. If the webhook was newly added, its one-time secret ` +
         "was lost with the reply and cannot be read back: rotate it on purpose with --rotate-secret and update your receiver.";
