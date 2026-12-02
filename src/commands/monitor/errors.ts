@@ -1,0 +1,38 @@
+import {
+  OctenAPIError,
+  OctenConnectionError,
+  OctenError,
+  OctenServerError,
+  OctenTimeoutError,
+} from "@octen.ai/sdk";
+
+const HINTS: Record<number, string> = {
+  409103: "The monitor is paused; resume it first with `octen monitor resume <id>`.",
+  409101: "A run is still in progress; wait for it to finish before triggering again.",
+  429101: "Less than 3 seconds since the last manual trigger; wait a few seconds.",
+  404101: "The monitor does not exist; check the id with `octen monitor list`.",
+  409102: "A concurrent update conflicted; it is safe to retry.",
+  400101: "The account already has 30 monitors (deleted ones don't count); delete the ones you no longer need.",
+};
+
+const MAY_HAVE_APPLIED =
+  "The request may already have taken effect; check with `octen monitor list` or `octen monitor get` before retrying.";
+
+/**
+ * Add the server code and a hint to an SDK error, in place, so its class (and exit code) is kept.
+ * `write` marks create, update, pause, resume, delete and trigger, which the SDK does not retry once sent.
+ */
+export function annotateMonitorError(err: unknown, write: boolean): unknown {
+  if (!(err instanceof OctenError)) return err;
+  const lines = [err.message];
+  if (err instanceof OctenAPIError && err.code !== null) {
+    lines[0] = `${err.message} (code ${err.code})`;
+    if (HINTS[err.code]) lines.push(HINTS[err.code]);
+  }
+  // A connection error does not say whether the request was sent, so it gets the warning too.
+  if (write && (err instanceof OctenTimeoutError || err instanceof OctenConnectionError || err instanceof OctenServerError)) {
+    lines.push(MAY_HAVE_APPLIED);
+  }
+  err.message = lines.join("\n");
+  return err;
+}

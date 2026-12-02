@@ -1,3 +1,8 @@
+import {
+  OctenAuthenticationError as SdkAuthenticationError,
+  OctenValidationError as SdkValidationError,
+} from "@octen.ai/sdk";
+
 export class OctenError extends Error {}
 export class OctenAuthError extends OctenError {}
 /**
@@ -19,6 +24,10 @@ export class OctenTimeoutError extends OctenError {}
 export class OctenNetworkError extends OctenError {}
 /** A stream that was malformed, truncated, or carried a typed error event. */
 export class OctenStreamError extends OctenError {}
+/** The user answered no to a confirmation prompt; nothing was sent. */
+export class OctenCancelledError extends OctenError {
+  constructor(message = "Cancelled.") { super(message); }
+}
 export class OctenAPIError extends OctenError {
   constructor(message: string, public status: number, public body?: unknown) { super(message); }
 }
@@ -58,5 +67,7 @@ export function errorMessage(payload: unknown, fallback: string): string {
 
 export function exitCodeFor(err: unknown): number {
   if (err instanceof OctenAuthError || err instanceof OctenValidationError) return 2;
+  // The monitor commands throw the SDK's own classes, which are not these.
+  if (err instanceof SdkValidationError || err instanceof SdkAuthenticationError) return 2;
   return 1;
 }

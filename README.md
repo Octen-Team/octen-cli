@@ -10,7 +10,7 @@ Command-line tool for Octen — web search, extract, chat, embeddings, and one-c
 npm i -g @octen.ai/cli
 ```
 
-Or run without installing: `npx @octen.ai/cli <command>`. Requires Node.js 18+.
+Or run without installing: `npx @octen.ai/cli <command>`. Requires Node.js 20+.
 Uninstall: `npm uninstall -g @octen.ai/cli`.
 
 ### Without Node.js — Homebrew (macOS/Linux)
