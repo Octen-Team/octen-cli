@@ -19,7 +19,7 @@ describe("annotateMonitorError", () => {
     [409, 409101, /still in progress/i],
     [429, 429101, /3 seconds/i],
     [404, 404101, /does not exist/i],
-    [409, 409102, /safe to retry/i],
+    [409, 409102, /get the monitor again.*before retrying/i],
     [400, 400101, /30 monitors/i],
   ];
   for (const [status, code, hint] of hints) {

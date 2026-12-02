@@ -118,6 +118,8 @@ describe.skipIf(!enabled)("live: octen monitor", () => {
     const refused = cli("update", pageId, "--include-domains", "example.com");
     expect(refused.code).toBe(2);
 
+    // Paused first, so a scheduled run cannot start while the test address is set.
+    ok(["pause", pageId, "--json"]);
     ok(["update", pageId, "--email", "you@example.com", "--json"]);
     expect(ok(["get", pageId, "--json"]).json().data.email?.to).toEqual(["you@example.com"]);
     ok(["update", pageId, "--clear", "email", "--json"]);

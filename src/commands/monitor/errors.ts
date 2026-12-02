@@ -1,3 +1,4 @@
+import { OctenAPIError as CliAPIError } from "../../api/errors.js";
 import {
   OctenAPIError,
   OctenConnectionError,
@@ -11,7 +12,7 @@ const HINTS: Record<number, string> = {
   409101: "A run is still in progress; wait for it to finish before triggering again.",
   429101: "Less than 3 seconds since the last manual trigger; wait a few seconds.",
   404101: "The monitor does not exist; check the id with `octen monitor list`.",
-  409102: "A concurrent update conflicted; it is safe to retry.",
+  409102: "A concurrent update conflicted; get the monitor again and redo your change on its current settings before retrying (--email and --metadata replace whole values).",
   400101: "The account already has 30 monitors (deleted ones don't count); delete the ones you no longer need.",
 };
 
@@ -36,4 +37,9 @@ export function annotateMonitorError(err: unknown, write: boolean, check = DEFAU
   }
   err.message = lines.join("\n");
   return err;
+}
+
+/** A write answered "success" without the field it must return: it may or may not have been applied. */
+export function incompleteReply(field: string, check = DEFAULT_CHECK): Error {
+  return new CliAPIError(`The API reported success but returned no ${field}.\n${MAY_HAVE_APPLIED(check)}`, 200);
 }

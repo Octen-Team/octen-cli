@@ -218,3 +218,27 @@ describe("delete rechecks the monitor after confirmation", () => {
     expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "GET"]);
   });
 });
+
+describe("round 9 fixes", () => {
+  it("rejects extra arguments to delete without sending anything", async () => {
+    setTTY(false);
+    const err = await run(["delete", "mon_a", "mon_b", "--yes"]).catch((e) => e);
+    expect(err).toBeDefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("treats a trigger reply without a run_id as uncertain", async () => {
+    fetchSpy.mockImplementation(async () => respond({ code: 0, msg: "success", request_id: "r", data: {} }));
+    const err = await run(["trigger", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(exitCodeFor(err)).toBe(1);
+    expect(err.message).toMatch(/octen monitor runs m1/);
+  });
+
+  it("treats a create reply without a monitor_id as uncertain", async () => {
+    fetchSpy.mockImplementation(async () => respond({ code: 0, msg: "success", request_id: "r", data: {} }));
+    const err = await run(["create", "--topic", "q"]).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toMatch(/may already have taken effect/);
+  });
+});

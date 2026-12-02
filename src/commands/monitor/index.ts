@@ -15,7 +15,7 @@ import { confirm } from "./confirm.js";
 import { printableLine } from "../../util/terminalText.js";
 import { parseCsvOpt, parseIntOpt } from "../utils.js";
 import { makeMonitorClient } from "./client.js";
-import { annotateMonitorError } from "./errors.js";
+import { annotateMonitorError, incompleteReply } from "./errors.js";
 import {
   buildCreateParams,
   buildEventsParams,
@@ -52,6 +52,12 @@ export async function call<T>(write: boolean, fn: () => Promise<T>, check?: stri
   }
 }
 
+/** Require the field a write must return before reporting success. */
+function written<T>(res: T, field: string, check?: string): T {
+  if (!(res as any)?.data?.[field]) throw incompleteReply(field, check);
+  return res;
+}
+
 function addSettingOptions(cmd: Command, update: boolean): Command {
   return cmd
     .option("--topic <query>", update ? "new search query (topic monitors)" : "watch new results for this search query")
@@ -84,7 +90,7 @@ export function registerMonitor(program: Command): void {
       const g = globalsOf(command);
       const params = buildCreateParams(opts);
       const client = makeMonitorClient(g);
-      output(g, await call(true, () => client.monitors.create(params)), renderMonitor);
+      output(g, written(await call(true, () => client.monitors.create(params)), "monitor_id"), renderMonitor);
     });
 
   monitor
@@ -124,7 +130,7 @@ export function registerMonitor(program: Command): void {
         type = (current as any)?.data?.type;
       }
       const params = buildUpdateParams(opts, type);
-      output(g, await call(true, () => client.monitors.update(id, params)), renderMonitor);
+      output(g, written(await call(true, () => client.monitors.update(id, params)), "monitor_id"), renderMonitor);
     });
 
   for (const [name, status] of [["pause", "paused"], ["resume", "active"]] as const) {
@@ -135,7 +141,7 @@ export function registerMonitor(program: Command): void {
       .action(async (id: string, _opts: unknown, command: Command) => {
         const g = globalsOf(command);
         const client: Octen = makeMonitorClient(g);
-        output(g, await call(true, () => client.monitors.update(id, { status })), renderMonitor);
+        output(g, written(await call(true, () => client.monitors.update(id, { status })), "monitor_id"), renderMonitor);
       });
   }
 
@@ -167,7 +173,7 @@ export function registerMonitor(program: Command): void {
           throw new OctenValidationError(`not deleting: monitor ${id} changed while you were confirming; run delete again`);
         }
       }
-      output(g, await call(true, () => client.monitors.delete(id)), renderDeleted);
+      output(g, written(await call(true, () => client.monitors.delete(id)), "monitor_id"), renderDeleted);
     });
 
   monitor
@@ -178,7 +184,8 @@ export function registerMonitor(program: Command): void {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
       // A queued manual run shows in the run list before the monitor's last_run changes.
-      output(g, await call(true, () => client.monitors.trigger(id), `\`octen monitor runs ${id}\` (look for a new manual run)`), renderTriggered);
+      const runs = `\`octen monitor runs ${id}\` (look for a new manual run)`;
+      output(g, written(await call(true, () => client.monitors.trigger(id), runs), "run_id", runs), renderTriggered);
     });
 
   monitor
@@ -221,4 +228,7 @@ export function registerMonitor(program: Command): void {
       const client = makeMonitorClient(g);
       output(g, await call(false, () => client.monitors.listEvents(id, buildEventsParams(opts))), renderEvents);
     });
+
+  // A stray extra argument (e.g. a second id) must fail rather than be ignored.
+  for (const sub of monitor.commands) sub.allowExcessArguments(false);
 }
