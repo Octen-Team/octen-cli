@@ -12,18 +12,27 @@ const SUBS = ["create", "list", "get", "update", "pause", "resume", "delete", "t
 
 function program(home?: string): Command {
   const prog = new Command();
-  prog.name("octen").option("--api-key <key>", "Octen API key").option("--json", "raw JSON output").exitOverride();
+  prog
+    .name("octen")
+    .option("--api-key <key>", "Octen API key")
+    .option("--base-url <url>", "API base URL")
+    .option("--json", "raw JSON output")
+    .exitOverride();
   registerExtract(prog);
   registerMonitor(prog);
   registerCompletion(prog, { home });
   return prog;
 }
 
-/** Run the generated bash function the way bash completion would, and return the candidates. */
-function bashComplete(words: string[]): string[] {
+/**
+ * Run the generated bash function the way bash completion would, and return the candidates.
+ * `split` gives COMP_WORDS as bash splits them (it also breaks at = and :); by default one word each.
+ */
+function bashComplete(words: string[], split: string[] = words): string[] {
   const script = buildCompletionScript(program(), "bash");
-  const arr = words.map((w) => `'${w}'`).join(" ");
-  const cmd = `${script}\nCOMP_WORDS=(${arr}); COMP_CWORD=${words.length - 1}; _octen; printf '%s\\n' "\${COMPREPLY[@]}"`;
+  const arr = split.map((w) => `'${w}'`).join(" ");
+  const line = words.join(" ");
+  const cmd = `${script}\nCOMP_WORDS=(${arr}); COMP_CWORD=${split.length - 1}; COMP_LINE='${line}'; COMP_POINT=${line.length}; _octen; printf '%s\\n' "\${COMPREPLY[@]}"`;
   return execFileSync("bash", ["-c", cmd], { encoding: "utf8" }).split("\n").filter(Boolean);
 }
 
@@ -39,6 +48,17 @@ describe("completion of monitor subcommands", () => {
     expect(bashComplete(["octen", "monitor", "create", "--topic", "q", "--na"])).toEqual(["--name"]);
     expect(bashComplete(["octen", "monitor", "--api-key", "my-key", "delete", "--y"])).toEqual(["--yes"]);
     expect(bashComplete(["octen", "--api-key", "my-key", "monitor", ""])).toEqual(expect.arrayContaining(["create", "delete"]));
+  });
+
+  it("bash finds the subcommand when a global option value holds = or :", () => {
+    expect(bashComplete(["octen", "--api-key=my-key", "monitor", ""], ["octen", "--api-key", "=", "my-key", "monitor", ""])).toEqual(
+      expect.arrayContaining(["create", "delete"]),
+    );
+    expect(
+      bashComplete(["octen", "--base-url", "https://example.com", "monitor", "delete", "--y"], [
+        "octen", "--base-url", "https", ":", "//example.com", "monitor", "delete", "--y",
+      ]),
+    ).toEqual(["--yes"]);
   });
 
   it("bash keeps completing flat commands as before", () => {

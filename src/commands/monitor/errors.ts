@@ -27,8 +27,9 @@ export function annotateMonitorError(err: unknown, write: boolean): unknown {
     lines[0] = `${err.message} (code ${err.code})`;
     if (HINTS[err.code]) lines.push(HINTS[err.code]);
   }
-  // A connection error does not say whether the request was sent, so it gets the warning too.
-  if (write && (err instanceof OctenTimeoutError || err instanceof OctenConnectionError || err instanceof OctenServerError)) {
+  // A connection error does not say whether the request was sent, and an unreadable 2xx means it was applied.
+  const unreadableSuccess = err instanceof OctenAPIError && err.status >= 200 && err.status < 300;
+  if (write && (err instanceof OctenTimeoutError || err instanceof OctenConnectionError || err instanceof OctenServerError || unreadableSuccess)) {
     lines.push(MAY_HAVE_APPLIED);
   }
   err.message = lines.join("\n");

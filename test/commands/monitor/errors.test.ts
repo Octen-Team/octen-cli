@@ -56,3 +56,12 @@ describe("annotateMonitorError", () => {
     expect(err.message).toBe("plain");
   });
 });
+
+describe("annotateMonitorError, unreadable success", () => {
+  it("warns on a write whose 2xx response could not be read, since the write did happen", () => {
+    const err = new OctenAPIError({ status: 200, code: null, requestId: "req_1", body: "", message: "Invalid response body" });
+    expect((annotateMonitorError(err, true) as Error).message).toMatch(/may already have taken effect/);
+    const err2 = new OctenAPIError({ status: 200, code: null, requestId: "req_1", body: "", message: "Invalid response body" });
+    expect((annotateMonitorError(err2, false) as Error).message).not.toMatch(/may already have taken effect/);
+  });
+});

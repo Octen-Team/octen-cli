@@ -81,16 +81,22 @@ function bashFunction(model: CompletionModel): string {
   const valueFlags = model.globalValueFlags.length ? `      ${model.globalValueFlags.join("|")}) skip=1 ;;\n` : "";
 
   return `_octen() {
-  local cur sub sub2 i opts skip
+  local cur sub sub2 i opts skip line n
+  local -a words
   cur="\${COMP_WORDS[COMP_CWORD]}"
   sub=""
   sub2=""
   skip=0
-  for (( i=1; i < COMP_CWORD; i++ )); do
+  # COMP_WORDS also splits at = and :, so find the commands in the line split at spaces only.
+  line="\${COMP_LINE:0:COMP_POINT}"
+  read -ra words <<< "$line"
+  n=\${#words[@]}
+  [[ -z "$line" || "$line" == *" " ]] && n=$((n+1))
+  for (( i=1; i < n-1; i++ )); do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
-    case "\${COMP_WORDS[i]}" in
+    case "\${words[i]}" in
 ${valueFlags}      -*) ;;
-      *) if [ -z "$sub" ]; then sub="\${COMP_WORDS[i]}"; elif [ -z "$sub2" ]; then sub2="\${COMP_WORDS[i]}"; fi ;;
+      *) if [ -z "$sub" ]; then sub="\${words[i]}"; elif [ -z "$sub2" ]; then sub2="\${words[i]}"; fi ;;
     esac
   done
   if [ -z "$sub" ]; then
