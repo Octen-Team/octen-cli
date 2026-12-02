@@ -37,3 +37,11 @@ describe("escaping", () => {
     expect(renderRuns(runs)).not.toContain("\u001b[2J");
   });
 });
+
+describe("page-numbered lists", () => {
+  it("show the total, also on an empty page", () => {
+    const one = { code: 0, data: { monitors: [{ monitor_id: "m1", name: "n", type: "topic", status: "active" }], next_cursor: "", total: 42 } };
+    expect(renderMonitorList(one)).toMatch(/42/);
+    expect(renderMonitorList({ code: 0, data: { monitors: [], next_cursor: "", total: 42 } })).toMatch(/42/);
+  });
+});

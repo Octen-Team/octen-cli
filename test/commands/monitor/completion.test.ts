@@ -67,6 +67,10 @@ describe("completion of monitor subcommands", () => {
     expect(bashComplete(["octen", "monitor", ""], ["octen", "monitor", ""], "octen monitor\t")).toEqual(expect.arrayContaining(["create"]));
   });
 
+  it("bash reads a backslash-continued line", () => {
+    expect(bashComplete(["octen", "extract", "--que"], ["octen", "extract", "--que"], "octen extract \\\n--que")).toEqual(["--query"]);
+  });
+
   it("bash keeps completing flat commands as before", () => {
     expect(bashComplete(["octen", "extract", "--que"])).toEqual(["--query"]);
     expect(bashComplete(["octen", "mon"])).toEqual(["monitor"]);

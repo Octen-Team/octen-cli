@@ -59,7 +59,8 @@ export function renderMonitor(data: any): string {
 export function renderMonitorList(data: any): string {
   const body = unwrap(data) ?? {};
   const monitors: any[] = body.monitors ?? [];
-  if (!monitors.length) return pc.dim("No monitors.");
+  const total = typeof body.total === "number" ? pc.dim(`total: ${body.total}`) : "";
+  if (!monitors.length) return [pc.dim("No monitors."), total].filter(Boolean).join("\n");
   const lines = monitors.map((m) => {
     const last = m.last_run ? `last run ${t(m.last_run.status)} at ${t(m.last_run.at)}` : "no run yet";
     return [
@@ -69,6 +70,7 @@ export function renderMonitorList(data: any): string {
     ].join("\n");
   });
   if (body.next_cursor) lines.push(pc.dim(`next cursor: ${t(body.next_cursor)}`));
+  if (total) lines.push(total);
   return lines.join("\n\n");
 }
 

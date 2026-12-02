@@ -44,11 +44,11 @@ export function output(g: Globals, res: unknown, render: (d: any) => string): vo
 }
 
 /** Run one SDK call; `write` marks calls the SDK does not retry once sent. */
-export async function call<T>(write: boolean, fn: () => Promise<T>): Promise<T> {
+export async function call<T>(write: boolean, fn: () => Promise<T>, check?: string): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    throw annotateMonitorError(e, write);
+    throw annotateMonitorError(e, write, check);
   }
 }
 
@@ -166,7 +166,8 @@ export function registerMonitor(program: Command): void {
     .action(async (id: string, _opts: unknown, command: Command) => {
       const g = globalsOf(command);
       const client = makeMonitorClient(g);
-      output(g, await call(true, () => client.monitors.trigger(id)), renderTriggered);
+      // A queued manual run shows in the run list before the monitor's last_run changes.
+      output(g, await call(true, () => client.monitors.trigger(id), `\`octen monitor runs ${id}\` (look for a new manual run)`), renderTriggered);
     });
 
   monitor

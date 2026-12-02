@@ -584,7 +584,7 @@ Options of `create` and `update`: `--topic` or `--page` (repeatable), `--field n
 
 **Webhook secret.** Adding a webhook or `--rotate-secret` returns the signing secret once; the terminal view highlights it, and `--json` includes it. Verify deliveries with the webhook verification function of the Octen SDKs.
 
-**Writes are not retried after they may have been sent**, because the API has no idempotency key. The one retry is on HTTP 429, which the API returns without applying the request. If `create`, `update`, `pause`, `resume`, `delete` or `trigger` times out or gets a server error, the request may already have taken effect: check with `octen monitor list` or `get` before trying again. Error messages carry the API code, with a hint for the common ones (for example `409103`: the monitor is paused).
+**Writes are not retried after they may have been sent**, because the API has no idempotency key. The one retry is on HTTP 429, which the API returns without applying the request. If `create`, `update`, `pause`, `resume`, `delete` or `trigger` times out or gets a server error, the request may already have taken effect: check with `octen monitor list` or `get` before trying again (for `trigger`, look for a new manual run with `octen monitor runs <id>`: the monitor's last run only changes once the run finishes). Error messages carry the API code, with a hint for the common ones (for example `409103`: the monitor is paused).
 
 Pricing: a topic monitor costs $2 per 1,000 runs and a page monitor $3 per 1,000 runs per URL; skipped and failed runs are free. An account can have up to 30 monitors. See [Monitor](https://docs.octen.ai/capabilities/monitor).
 

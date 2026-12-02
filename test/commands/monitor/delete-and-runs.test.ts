@@ -93,7 +93,8 @@ describe("monitor trigger", () => {
     expect(paused.message).toMatch(/resume/);
     fetchSpy.mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
     const failed = await run(["trigger", "m1"]).catch((e) => e);
-    expect(failed.message).toMatch(/octen monitor list/);
+    // A queued run shows in runs, not in the monitor's last_run, until it finishes.
+    expect(failed.message).toMatch(/octen monitor runs m1/);
     expect(calls(fetchSpy).filter((c) => c.url.pathname.endsWith("/trigger"))).toHaveLength(2);
   });
 });
