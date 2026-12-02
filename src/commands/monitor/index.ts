@@ -60,6 +60,11 @@ function written<T>(res: T, field: string, advice?: string, expectedId?: string)
   return res;
 }
 
+// Single-quoted for POSIX shells, so a copied hint keeps characters such as & and ? intact.
+function shellQuote(v: string): string {
+  return `'${v.replace(/'/g, "'\\''")}'`;
+}
+
 function addSettingOptions(cmd: Command, update: boolean): Command {
   return cmd
     .option("--topic <query>", update ? "new search query (topic monitors)" : "watch new results for this search query")
@@ -157,7 +162,7 @@ export function registerMonitor(program: Command): void {
         "so do not retry blindly: " +
         (newUrl
           ? `check with \`octen monitor get ${id}\` whether webhook.url changed, then rotate once more on purpose ` +
-            `(add --webhook ${newUrl} if it did not) and update your receiver with the new secret.`
+            `(add --webhook ${shellQuote(newUrl)} if it did not) and update your receiver with the new secret.`
           : "rotate once more on purpose and update your receiver with the new secret.");
       const urlCheck =
         `Check with \`octen monitor get ${id}\` whether webhook.url changed. If the webhook was newly added, its one-time secret ` +
@@ -165,7 +170,14 @@ export function registerMonitor(program: Command): void {
       const advice = rotating ? rotationCheck : (params as any).webhook?.url ? urlCheck : undefined;
       const updated = written(await call(true, () => client.monitors.update(id, params), advice), "monitor_id", advice, id);
       if (rotating && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret", rotationCheck);
-      if (adding && !(updated as any)?.data?.webhook?.secret) throw incompleteReply("new webhook secret", urlCheck);
+      if (adding && !(updated as any)?.data?.webhook?.secret) {
+        throw incompleteReply(
+          "new webhook secret",
+          "The monitor had no webhook just before this update, so the webhook was probably added and its one-time secret is lost " +
+            `(unless another client added a webhook meanwhile). Check with \`octen monitor get ${id}\`; if your receiver has no ` +
+            "working secret, rotate it on purpose with --rotate-secret and update your receiver.",
+        );
+      }
       output(g, updated, renderMonitor);
     });
 
@@ -199,8 +211,12 @@ export function registerMonitor(program: Command): void {
           if (!m || m.monitor_id !== id) {
             throw new OctenValidationError(`not deleting: the lookup did not return monitor ${id}`);
           }
-          const what = m.topic?.query ? `topic "${m.topic.query}"` : (m.page?.urls ?? []).join(", ");
-          const raw = JSON.stringify([m.name, m.type, m.topic?.query ?? null, m.page?.urls ?? null]);
+          const inc: string[] = m.topic?.include_domains ?? [];
+          const exc: string[] = m.topic?.exclude_domains ?? [];
+          const what = m.topic?.query
+            ? `topic "${m.topic.query}"${inc.length ? `, only ${inc.join(", ")}` : ""}${exc.length ? `, not ${exc.join(", ")}` : ""}`
+            : (m.page?.urls ?? []).join(", ");
+          const raw = JSON.stringify([m.name, m.type, m.topic?.query ?? null, inc, exc, m.page?.urls ?? null]);
           return { shown: printableLine(`"${m.name}" (${m.monitor_id}, ${m.type}: ${what})`), raw };
         };
         const first = await describe();
@@ -210,7 +226,10 @@ export function registerMonitor(program: Command): void {
           throw new OctenValidationError(`not deleting: monitor ${id} changed while you were confirming; run delete again`);
         }
       }
-      output(g, written(await call(true, () => client.monitors.delete(id)), "monitor_id", undefined, id), renderDeleted);
+      const gone = mayHaveApplied(`\`octen monitor get ${id}\` (404101 means it is deleted)`);
+      const deleted = written(await call(true, () => client.monitors.delete(id), gone), "monitor_id", gone, id);
+      if ((deleted as any)?.data?.status !== "deleted") throw incompleteReply('status "deleted"', gone);
+      output(g, deleted, renderDeleted);
     });
 
   monitor

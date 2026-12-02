@@ -351,7 +351,48 @@ describe("round 11 fixes", () => {
       .mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
     const err = await run(["update", "m1", "--webhook", "https://example.com/new", "--rotate-secret"]).catch((e) => e);
     expect(err.message).toMatch(/webhook\.url/);
-    expect(err.message).toMatch(/--webhook https:\/\/example\.com\/new/);
+    expect(err.message).toContain("--webhook 'https://example.com/new'");
+  });
+
+  it("shell-quotes the webhook URL in the recovery hint", async () => {
+    fetchSpy
+      .mockResolvedValueOnce(respond(withId(fixture("get"), "m1")))
+      .mockImplementation(async () => respond({ code: 500001, msg: "internal error" }, 500));
+    const err = await run(["update", "m1", "--webhook", "https://example.com/h?a=1&b=it's", "--rotate-secret"]).catch((e) => e);
+    expect(err.message).toContain(`--webhook 'https://example.com/h?a=1&b=it'\\''s'`);
+  });
+
+  it("does not treat the earlier lookup as proof that the webhook was newly added", async () => {
+    const reply = withId(fixture("update_add_webhook"), "m1");
+    delete reply.data.webhook.secret;
+    fetchSpy.mockResolvedValueOnce(respond(withId(fixture("get"), "m1"))).mockResolvedValueOnce(respond(reply));
+    const err = await run(["update", "m1", "--webhook", "https://example.com/h"]).catch((e) => e);
+    expect(err.message).toMatch(/another client/i);
+  });
+
+  it("does not delete when the topic's domain filters changed while the prompt was open", async () => {
+    setTTY(true);
+    const before = withId(fixture("get"), "m1");
+    before.data.topic.include_domains = ["a.example"];
+    const after = withId(fixture("get"), "m1");
+    after.data.topic.include_domains = ["b.example"];
+    fetchSpy.mockResolvedValueOnce(respond(before)).mockResolvedValueOnce(respond(after));
+    confirmMock.mockResolvedValue(true);
+    const err = await run(["delete", "m1"]).catch((e) => e);
+    expect(err).toBeInstanceOf(OctenValidationError);
+    expect(calls(fetchSpy).map((c) => c.method)).toEqual(["GET", "GET"]);
+  });
+
+  it("does not report a delete whose reply lacks status deleted", async () => {
+    for (const status of [undefined, "active"]) {
+      const reply = withId(fixture("delete"), "m1");
+      if (status === undefined) delete reply.data.status;
+      else reply.data.status = status;
+      fetchSpy.mockReset().mockImplementation(async () => respond(reply));
+      const err = await run(["delete", "m1", "--yes"]).catch((e) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/status/);
+    }
   });
 
   it("accepts a URL change of an existing webhook without a secret in the reply", async () => {
