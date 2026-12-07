@@ -18,7 +18,6 @@ export interface EmbeddingOpts {
   model?: string;
   dimension?: number;
   inputType?: "query" | "document";
-  truncation?: boolean;
 }
 
 export function buildEmbeddingRequest(
@@ -46,11 +45,6 @@ export function buildEmbeddingRequest(
   put("model", model);
   put("dimension", o.dimension);
   put("input_type", o.inputType);
-
-  // truncation is tri-state: forward an explicit true/false, omit when undefined.
-  if (o.truncation !== undefined) {
-    req["truncation"] = o.truncation;
-  }
 
   return req;
 }

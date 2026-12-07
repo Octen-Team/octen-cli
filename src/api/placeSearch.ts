@@ -22,7 +22,6 @@ export interface PlaceSearchOpts {
   region?: string;
   country?: string;
   count?: number;
-  maxReviews?: number;
   web?: boolean;
   webCount?: number;
 }
@@ -50,7 +49,6 @@ export function buildPlaceSearchRequest(query: string, o: PlaceSearchOpts): Reco
   assertRange("longitude", o.longitude, LIMITS.longitude);
   assertRange("radius", o.radius, LIMITS.placeRadius);
   assertRange("count", o.count, LIMITS.placesCount);
-  assertRange("max-reviews", o.maxReviews, LIMITS.maxReviews);
   assertRange("web-count", o.webCount, LIMITS.searchCount);
 
   const req: Record<string, unknown> = { query };
@@ -66,8 +64,7 @@ export function buildPlaceSearchRequest(query: string, o: PlaceSearchOpts): Reco
     .filter(([, v]) => v != null);
   if (loc.length) req.user_location = { type: "approximate", ...Object.fromEntries(loc) };
 
-  const places = [["count", o.count], ["max_reviews", o.maxReviews]].filter(([, v]) => v != null);
-  if (places.length) req.places = Object.fromEntries(places);
+  if (o.count != null) req.places = { count: o.count };
 
   // Off unless asked for, matching the server. `--web-count` alone does not
   // turn it on: a count without `--web` would otherwise read as enabling it.

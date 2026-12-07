@@ -4,8 +4,8 @@ import { OctenValidationError } from "../../src/api/errors.js";
 
 describe("buildSearchRequest", () => {
   it("includes only provided fields", () => {
-    expect(buildSearchRequest("hi", { count: 5, topic: "news" }))
-      .toEqual({ query: "hi", count: 5, topic: "news" });
+    expect(buildSearchRequest("hi", { count: 5, safesearch: "off" }))
+      .toEqual({ query: "hi", count: 5, safesearch: "off" });
   });
   it("rejects count out of range", () => {
     expect(() => buildSearchRequest("hi", { count: 0 })).toThrow(OctenValidationError);
@@ -27,8 +27,8 @@ describe("buildSearchRequest", () => {
     expect(buildSearchRequest("hi", { timeRange: "d" })).toMatchObject({ time_range: "d" });
     expect(buildSearchRequest("hi", { timeRange: "week" })).toMatchObject({ time_range: "week" });
   });
-  it("rejects an invalid topic", () => {
-    expect(() => buildSearchRequest("hi", { topic: "bogus" as never })).toThrow(OctenValidationError);
+  it("never sends topic — the API reference does not document it", () => {
+    expect(buildSearchRequest("hi", { topic: "news" } as never)).not.toHaveProperty("topic");
   });
   it("rejects an invalid safesearch", () => {
     expect(() => buildSearchRequest("hi", { safesearch: "x" as never })).toThrow(OctenValidationError);

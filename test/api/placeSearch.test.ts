@@ -21,19 +21,19 @@ describe("buildPlaceSearchRequest", () => {
     expect(() => buildPlaceSearchRequest("q", { radius: 500 })).toThrow(OctenValidationError);
   });
 
-  it("nests max_reviews under places", () => {
-    expect(buildPlaceSearchRequest("coffee", { count: 2, maxReviews: 3 })).toMatchObject({
-      places: { count: 2, max_reviews: 3 },
-    });
+  it("nests count under places, and nothing else", () => {
+    expect(buildPlaceSearchRequest("coffee", { count: 2 }).places).toEqual({ count: 2 });
   });
 
-  it("omits places entirely when neither sub-option is set", () => {
+  it("omits places entirely when count is not set", () => {
     expect(buildPlaceSearchRequest("coffee", {})).not.toHaveProperty("places");
   });
 
-  it("accepts max_reviews 0 and rejects 6 — the API caps it at 5", () => {
-    expect(buildPlaceSearchRequest("q", { maxReviews: 0 })).toMatchObject({ places: { max_reviews: 0 } });
-    expect(() => buildPlaceSearchRequest("q", { maxReviews: 6 })).toThrow(OctenValidationError);
+  // max_reviews is not in the API reference, so an options object that still carries it sends nothing for it.
+  it("never sends max_reviews", () => {
+    const req = buildPlaceSearchRequest("q", { count: 2, maxReviews: 3 } as any);
+    expect(req.places).toEqual({ count: 2 });
+    expect(JSON.stringify(req)).not.toContain("max_reviews");
   });
 
   it("builds user_location from the approximate fields", () => {

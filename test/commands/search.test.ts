@@ -150,6 +150,13 @@ describe("search command", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("does not accept --topic", async () => {
+    await expect(
+      makeProgram().parseAsync(["node", "octen", "search", "hi", "--api-key", "k", "--topic", "news"]),
+    ).rejects.toThrow(/unknown option '--topic'/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   // The vertical commands build their options separately, so --result-type must stay unknown there.
   it.each(["news", "business", "pulse", "place"])("octen %s does not accept --result-type", async (cmd) => {
     await expect(

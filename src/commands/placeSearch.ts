@@ -29,7 +29,6 @@ export function registerPlaceSearch(program: Command) {
     .option("--region <name>", "approximate location: region or state")
     .option("--country <code>", "approximate location: country")
     .option("-n, --count <n>", "places to return, 1-20", parseIntOpt("--count"))
-    .option("--max-reviews <n>", "review excerpts per place, 0-5 (off by default)", parseIntOpt("--max-reviews"))
     .option("--web", "also return web pages about these places")
     .option("--web-count <n>", "web results, 1-100 (needs --web)", parseIntOpt("--web-count"))
     .action(async (queryArg: string[], opts: PlaceSearchOpts, command: Command) => {

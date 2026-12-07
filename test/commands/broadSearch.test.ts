@@ -88,6 +88,13 @@ describe("broad-search command", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("does not accept --topic", async () => {
+    await expect(
+      makeProgram().parseAsync(["node", "octen", "broad-search", "hi", "--api-key", "k", "--topic", "news"]),
+    ).rejects.toThrow(/unknown option '--topic'/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("rejects a whitespace-only query before any request", async () => {
     const prog = makeProgram();
     await expect(

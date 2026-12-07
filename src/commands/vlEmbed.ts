@@ -80,7 +80,7 @@ export function registerVlEmbed(program: Command) {
     .option("--dimension <n>", "output vector dimension", parseIntOpt("--dimension"))
     .option("--fps <n>", "video frames per second to sample", parseFloatOpt("--fps"))
     .option("--instruct <s>", "task instruction for embedding")
-    // Fusion tri-state (same pattern as embed's --truncation):
+    // Fusion tri-state:
     //   --fusion  → opts.fusion = true
     //   --no-fusion → opts.fusion = false
     //   Neither → opts.fusion = undefined (omit enable_fusion from API body)

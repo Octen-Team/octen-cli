@@ -117,12 +117,14 @@ describe("place renderer", () => {
     expect(plain(out)).toContain("no wheelchair_accessible");
   });
 
-  it("renders review excerpts when they were asked for", () => {
+  // The API reference documents review_count on a place, not review excerpts.
+  it("shows the review count and no review excerpts", () => {
     const out = renderPlaceSearch(env({
-      places: [{ name: "A Cafe", reviews: [{ text: "Worth the queue.", rating: 5, time_published: "2 months ago" }] }],
+      places: [{ name: "A Cafe", rating: 4.5, review_count: 120, reviews: [{ text: "Worth the queue.", rating: 5 }] }],
     }));
-    expect(plain(out)).toContain("5/5");
-    expect(plain(out)).toContain("Worth the queue.");
+    expect(plain(out)).toContain("4.5/5 (120 reviews)");
+    expect(plain(out)).not.toContain("Worth the queue.");
+    expect(plain(out)).not.toContain("Reviews");
   });
 });
 

@@ -47,8 +47,7 @@ describe("buildPremierSearchRequest", () => {
     expect(() => buildPremierSearchRequest("q", { resultType: "deep" as never })).toThrow(/--result-type/);
   });
 
-  // `topic` is search's own option; the reference does not list it for this
-  // endpoint, so it must not leak through from a shared options object.
+  // The API reference does not document `topic`, so it must not leak through from an options object.
   it("never sends topic", () => {
     const req = buildPremierSearchRequest("q", { topic: "news", count: 3 } as never);
     expect(req).toEqual({ query: "q", count: 3 });
