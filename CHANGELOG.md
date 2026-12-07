@@ -5,6 +5,35 @@ All notable changes to the Octen CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] — 2026-12-07
+
+Options are aligned with the [API reference](https://docs.octen.ai/api-reference):
+an option that sends a request field the reference does not document is removed.
+Passing a removed option now fails with `unknown option` and exit status 1,
+before any request is sent.
+
+### Breaking
+
+- **`octen monitor runs --only-changes`** is replaced by two filters:
+  `--only-changed` (only runs that detected changes or new results, sent as
+  `only_changed`) and `--only-notified` (only runs that met the notify
+  condition, sent as `only_notified`). Pass both for runs that match both.
+  `--only-changes` used to send `only_changes`, which the API reference no
+  longer lists; for the runs that triggered a notification, use
+  `--only-notified`.
+- **`octen place --max-reviews`** is removed, with no replacement: the API
+  reference does not document `places.max_reviews`. The terminal view no longer
+  prints review excerpts; a place still shows its rating and review count when
+  the API returns them.
+- **`octen search --topic`** and **`octen broad-search --topic`** are removed,
+  with no replacement: the API reference does not document `topic` for these
+  endpoints. For news, use `octen news`. `octen monitor create --topic` is
+  unchanged.
+- **`octen chat --search-topic`** is removed, with no replacement: the API
+  reference does not document `topic` for the search tools.
+- **`octen embed --truncation` / `--no-truncation`** are removed, with no
+  replacement: the API reference does not document `truncation`.
+
 ## [0.15.0] — 2026-12-02
 
 ### Added
