@@ -173,9 +173,10 @@ describe("query builders", () => {
   it("maps list, runs and events options and leaves out unset ones", () => {
     expect(buildListParams({ status: "paused", limit: 5 })).toEqual({ status: "paused", limit: 5 });
     expect(buildListParams({ name: "x", pageNo: 2 })).toEqual({ name: "x", page_no: 2 });
-    expect(buildRunsParams({ status: "completed", onlyChanges: true, orderBy: "time_asc", cursor: "c" })).toEqual({
+    expect(buildRunsParams({ status: "completed", onlyChanged: true, onlyNotified: true, orderBy: "time_asc", cursor: "c" })).toEqual({
       status: "completed",
-      only_changes: true,
+      only_changed: true,
+      only_notified: true,
       order_by: "time_asc",
       cursor: "c",
     });

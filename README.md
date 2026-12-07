@@ -575,7 +575,7 @@ octen monitor delete mon_123
 | `pause <id>` / `resume <id>` | Stop or restart scheduled runs |
 | `delete <id>` | Delete a monitor; asks first unless `--yes` |
 | `trigger <id>` | Run it now, outside the schedule |
-| `runs <id>` / `run <id> <run_id>` | List runs, or show one with its items |
+| `runs <id>` / `run <id> <run_id>` | List runs (`--status`, `--only-changed`, `--only-notified`, `--order-by`, `--limit`, `--cursor`), or show one with its items |
 | `events <id>` | What it found (`--run`, `--order-by`, `--limit` 1–20, `--cursor`) |
 
 Options of `create` and `update`: `--topic` or `--page` (repeatable), `--field name:type[:description]` (type `string`, `number` or `boolean`, repeatable), `--include-domains` / `--exclude-domains` (topic monitors), `--name`, `--condition`, `--interval` (`5m`–`59m`, `1h`–`100h` or `1d`–`30d`; the API runs it hourly when unset) or `--cron` with `--timezone`, `--webhook`, `--email` (repeatable), `--metadata key=value` (repeatable), and `--params '<json>'` or `--params @file.json` for any other request field. `update` also takes `--status`, `--clear condition,webhook,email,metadata` and `--rotate-secret`; its `--email` replaces all existing recipients and its `--metadata` all existing pairs, so pass every value you want to keep.
