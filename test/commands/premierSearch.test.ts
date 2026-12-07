@@ -92,16 +92,14 @@ describe("premier command", () => {
     });
   });
 
-  // The reference gives the two endpoints one request body. `--topic` is
-  // search's own and the only difference — a flag added to one and not the
-  // other shows up here.
-  it("takes search's flags, less --topic", () => {
+  // The reference gives the two endpoints one request body, so a flag added
+  // to one and not the other shows up here.
+  it("takes exactly search's flags", () => {
     const prog = makeProgram();
     const search = flags(prog, "search");
-    expect(search).toContain("--topic");
     expect(search).toContain("--result-type");
     expect(search.length).toBeGreaterThan(10);
-    expect(flags(prog, "premier-search")).toEqual(search.filter((f) => f !== "--topic"));
+    expect(flags(prog, "premier-search")).toEqual(search);
   });
 
   it("--highlight-max-tokens works without --highlight", async () => {

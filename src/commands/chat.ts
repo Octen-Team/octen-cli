@@ -9,7 +9,6 @@ import {
   type StreamEvent,
   type ReasoningEffort,
   type Verbosity,
-  type SearchTopic,
   type SearchTimeBasis,
   type SearchSafesearch,
   type SearchFormat,
@@ -110,7 +109,6 @@ export function registerChat(program: Command) {
     .option("--broad-search", "enable broad (multi-query) web search via the built-in octen_broad_search tool")
     .option("--search-max-searches <n>", "octen_search: max searches (default 5)", parseIntOpt("--search-max-searches"))
     .option("--search-max-queries <n>", "octen_broad_search: max sub-queries (1-30, default 5)", parseIntOpt("--search-max-queries"))
-    .option("--search-topic <t>", "search tools: general|news")
     .option("--search-count <n>", "search tools: results per search (1-100)", parseIntOpt("--search-count"))
     .option("--search-include-domains <list>", "search tools: comma-separated domains to include", parseCsvOpt("--search-include-domains"))
     .option("--search-exclude-domains <list>", "search tools: comma-separated domains to exclude", parseCsvOpt("--search-exclude-domains"))
@@ -158,7 +156,6 @@ export function registerChat(program: Command) {
           broadEnabled: Boolean(opts.broadSearch),
           maxSearches: opts.searchMaxSearches,
           maxQueries: opts.searchMaxQueries,
-          topic: opts.searchTopic as SearchTopic | undefined,
           count: opts.searchCount,
           includeDomains: opts.searchIncludeDomains,
           excludeDomains: opts.searchExcludeDomains,

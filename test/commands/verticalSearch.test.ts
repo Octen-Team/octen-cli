@@ -90,17 +90,24 @@ describe("vertical search commands", () => {
     }
   });
 
-  it("place nests count and max_reviews, and keeps coordinates top-level", async () => {
+  it("place nests count, and keeps coordinates top-level", async () => {
     await makeProgram().parseAsync([
       "node", "octen", "place", "coffee", "--json", "--api-key", "k",
-      "--latitude", "35.6812", "--longitude", "139.7671", "-n", "2", "--max-reviews", "3",
+      "--latitude", "35.6812", "--longitude", "139.7671", "-n", "2",
     ]);
     expect(body()).toEqual({
       query: "coffee",
       latitude: 35.6812,
       longitude: 139.7671,
-      places: { count: 2, max_reviews: 3 },
+      places: { count: 2 },
     });
+  });
+
+  it("place does not accept --max-reviews", async () => {
+    await expect(
+      makeProgram().parseAsync(["node", "octen", "place", "coffee", "--json", "--api-key", "k", "--max-reviews", "3"]),
+    ).rejects.toThrow(/unknown option '--max-reviews'/);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("place parses coordinates as floats, not integers", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@octen.ai/cli",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Command-line tool for Octen — web search, extract, chat, embeddings, and one-command MCP/Skills setup.",
   "type": "module",
   "license": "MIT",
@@ -36,7 +36,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@octen.ai/sdk": "^0.5.0",
+    "@octen.ai/sdk": "^0.6.0",
     "commander": "^12.1.0",
     "picocolors": "^1.0.1",
     "smol-toml": "^1.7.0",

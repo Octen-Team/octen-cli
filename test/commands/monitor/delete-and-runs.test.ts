@@ -108,10 +108,25 @@ describe("monitor trigger", () => {
 describe("monitor runs, run and events", () => {
   it("maps the runs filters", async () => {
     fetchSpy.mockImplementation(async () => respond(fixture("list_runs")));
-    await run(["runs", "m1", "--status", "completed", "--only-changes", "--order-by", "time_asc", "--json"]);
+    await run(["runs", "m1", "--status", "completed", "--only-changed", "--order-by", "time_asc", "--json"]);
     const [c] = calls(fetchSpy);
     expect(c.url.pathname).toBe("/monitors/m1/runs");
-    expect(Object.fromEntries(c.url.searchParams)).toEqual({ status: "completed", only_changes: "true", order_by: "time_asc" });
+    expect(Object.fromEntries(c.url.searchParams)).toEqual({ status: "completed", only_changed: "true", order_by: "time_asc" });
+  });
+
+  it("sends only_notified, alone or together with only_changed", async () => {
+    fetchSpy.mockImplementation(async () => respond(fixture("list_runs")));
+    await run(["runs", "m1", "--only-notified", "--json"]);
+    await run(["runs", "m1", "--only-changed", "--only-notified", "--json"]);
+    const [alone, both] = calls(fetchSpy);
+    expect(Object.fromEntries(alone.url.searchParams)).toEqual({ only_notified: "true" });
+    expect(Object.fromEntries(both.url.searchParams)).toEqual({ only_changed: "true", only_notified: "true" });
+  });
+
+  it("does not accept --only-changes", async () => {
+    const failed = await run(["runs", "m1", "--only-changes", "--json"]).catch((e) => e);
+    expect(failed.message).toMatch(/unknown option '--only-changes'/);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("gets one run", async () => {

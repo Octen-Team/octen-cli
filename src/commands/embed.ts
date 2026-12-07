@@ -16,16 +16,6 @@ export function registerEmbed(program: Command) {
     .option("--dimension <n>", "output vector dimension", parseIntOpt("--dimension"))
     .option("--input-type <t>", "query | document")
     .option("--file <path>", "read texts from file (one per line)")
-    // Truncation tri-state:
-    //   --truncation sets opts.truncation = true
-    //   --no-truncation sets opts.truncation = false
-    //   Neither flag → opts.truncation = undefined (not passed to API)
-    // We use getOptionValueSource("truncation") === "cli" to detect explicit CLI use.
-    // Commander's --no-* mechanism: defining "--truncation" alone yields a tri-state when
-    // getOptionValueSource is checked; "--no-truncation" negates it. No default is set, so
-    // if neither is passed, the value stays undefined.
-    .option("--truncation", "enable input truncation")
-    .option("--no-truncation", "disable input truncation")
     .action(async (textArgs: string[], opts: Record<string, any>, command: Command) => {
       const g = command.optsWithGlobals();
 
@@ -51,19 +41,11 @@ export function registerEmbed(program: Command) {
         throw new OctenValidationError("no input: provide text args, --file, or stdin");
       }
 
-      // --- Truncation tri-state ---
-      // If the user explicitly passed --truncation or --no-truncation, forward it.
-      // Otherwise leave undefined so the API uses its own default.
-      const truncationSource = command.getOptionValueSource("truncation");
-      const truncation: boolean | undefined =
-        truncationSource === "cli" ? (opts.truncation as boolean) : undefined;
-
       const client = makeClient(g);
       const req = buildEmbeddingRequest(input, {
         model: opts.model,
         dimension: opts.dimension,
         inputType: opts.inputType as "query" | "document" | undefined,
-        truncation,
       });
 
       const res = await client.request<EmbeddingResponse>(ENDPOINTS.embedding, req);

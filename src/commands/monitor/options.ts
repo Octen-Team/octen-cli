@@ -33,7 +33,8 @@ export interface MonitorCliOptions {
   limit?: number;
   cursor?: string;
   pageNo?: number;
-  onlyChanges?: boolean;
+  onlyChanged?: boolean;
+  onlyNotified?: boolean;
   orderBy?: string;
   run?: string;
 }
@@ -207,7 +208,8 @@ export function buildListParams(o: MonitorCliOptions): MonitorListParams {
 export function buildRunsParams(o: MonitorCliOptions): MonitorListRunsParams {
   const q: Obj = {};
   setIf(q, "status", o.status);
-  setIf(q, "only_changes", o.onlyChanges);
+  setIf(q, "only_changed", o.onlyChanged);
+  setIf(q, "only_notified", o.onlyNotified);
   setIf(q, "order_by", o.orderBy);
   setIf(q, "limit", o.limit);
   setIf(q, "cursor", o.cursor);

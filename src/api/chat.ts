@@ -1,6 +1,6 @@
 import { OctenValidationError } from "./errors.js";
 import { normalizeTimeBound } from "./search.js";
-import { LIMITS, TOPIC_OPTIONS, TIME_RANGE_OPTIONS } from "./constants.js";
+import { LIMITS, TIME_RANGE_OPTIONS } from "./constants.js";
 
 /** A cache_control marker that can ride along on a content block. */
 export interface CacheControl {
@@ -80,8 +80,6 @@ export type SearchSafesearch = (typeof SEARCH_SAFESEARCH_OPTIONS)[number];
 export const SEARCH_FORMAT_OPTIONS = ["markdown", "text"] as const;
 export type SearchFormat = (typeof SEARCH_FORMAT_OPTIONS)[number];
 
-export type SearchTopic = (typeof TOPIC_OPTIONS)[number];
-
 /**
  * Options for the built-in web search tools (octen_search / octen_broad_search).
  * The shared fields map to WebSearchOptions and apply to whichever tool(s) are
@@ -97,7 +95,6 @@ export interface SearchOpts {
   maxSearches?: number;
   /** octen_broad_search only. */
   maxQueries?: number;
-  topic?: SearchTopic;
   count?: number;
   includeDomains?: string[];
   excludeDomains?: string[];
@@ -149,7 +146,6 @@ function assertEnum<T extends string>(
 
 /** Build the shared WebSearchOptions parameters common to both search tools. */
 function buildWebSearchParameters(s: SearchOpts): Record<string, unknown> {
-  assertEnum(s.topic, TOPIC_OPTIONS, "--search-topic");
   assertEnum(s.timeRange, TIME_RANGE_OPTIONS, "--search-time-range");
   assertEnum(s.timeBasis, SEARCH_TIME_BASIS_OPTIONS, "--search-time-basis");
   assertEnum(s.safesearch, SEARCH_SAFESEARCH_OPTIONS, "--search-safesearch");
@@ -166,7 +162,6 @@ function buildWebSearchParameters(s: SearchOpts): Record<string, unknown> {
     if (v != null) parameters[k] = v;
   };
 
-  put("topic", s.topic);
   put("count", s.count);
   put("include_domains", s.includeDomains);
   put("exclude_domains", s.excludeDomains);

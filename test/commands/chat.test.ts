@@ -205,7 +205,6 @@ describe("chat command", () => {
       "node", "octen", "chat", "hello",
       "-m", "test-model",
       "--search",
-      "--search-topic", "news",
       "--search-time-range", "week",
       "--search-language", "en,ja",
       "--search-include-images",
@@ -222,7 +221,6 @@ describe("chat command", () => {
       {
         type: "octen_search",
         parameters: {
-          topic: "news",
           time_range: "week",
           language: ["en", "ja"],
           include_images: true,
@@ -265,7 +263,7 @@ describe("chat command", () => {
       "-m", "test-model",
       "--search",
       "--broad-search",
-      "--search-topic", "news",
+      "--search-time-range", "week",
       "--search-language", "ja",
       "--no-stream",
       "--json",
@@ -275,9 +273,17 @@ describe("chat command", () => {
     const [, init] = fetchSpy.mock.calls[0];
     const body = JSON.parse((init as RequestInit).body as string);
     expect(body.tools).toEqual([
-      { type: "octen_search", parameters: { topic: "news", language: ["ja"] } },
-      { type: "octen_broad_search", parameters: { topic: "news", language: ["ja"] } },
+      { type: "octen_search", parameters: { time_range: "week", language: ["ja"] } },
+      { type: "octen_broad_search", parameters: { time_range: "week", language: ["ja"] } },
     ]);
+  });
+
+  it("does not accept --search-topic", async () => {
+    fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ choices: [] }));
+    await expect(
+      makeProgram().parseAsync(["node", "octen", "chat", "hello", "--search", "--search-topic", "news", "--api-key", "k"]),
+    ).rejects.toThrow(/unknown option '--search-topic'/);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("omits tools entirely when neither --search nor --broad-search is set", async () => {

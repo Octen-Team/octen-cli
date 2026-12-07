@@ -67,21 +67,5 @@ function formatPlace(p: any, i: number): string {
     lines.push(`   ${pc.dim(`${p.latitude}, ${p.longitude}`)}`);
   }
 
-  // Only present when `--max-reviews` asked for them, so nothing is printed
-  // that was not requested — and nothing requested is dropped.
-  const reviews: any[] = Array.isArray(p?.reviews) ? p.reviews.filter(Boolean) : [];
-  if (reviews.length) {
-    lines.push(`   ${pc.bold("Reviews")}`);
-    for (const r of reviews) {
-      const stamp = [
-        typeof r?.rating === "number" ? `${r.rating}/5` : "",
-        r?.time_published || "",
-      ].filter(Boolean).join(" · ");
-      if (stamp) lines.push(`     ${pc.dim(stamp)}`);
-      const text = typeof r?.text === "string" ? r.text.trim() : "";
-      // Each line indented, so a paragraph break cannot read as a new field.
-      if (text) lines.push(...text.split("\n").map((l: string) => `     ${l}`));
-    }
-  }
   return lines.join("\n");
 }

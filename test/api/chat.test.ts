@@ -152,11 +152,10 @@ describe("buildChatRequest", () => {
       ]);
     });
 
-    it("maps topic/time_range/language/include_images/include_text/exclude_text into the tool parameters", () => {
+    it("maps time_range/language/include_images/include_text/exclude_text into the tool parameters", () => {
       const req = buildChatRequest(msgs, "m", {
         search: {
           enabled: true,
-          topic: "news",
           timeRange: "week",
           language: ["en", "ja"],
           includeImages: true,
@@ -168,7 +167,6 @@ describe("buildChatRequest", () => {
         {
           type: "octen_search",
           parameters: {
-            topic: "news",
             time_range: "week",
             language: ["en", "ja"],
             include_images: true,
@@ -179,10 +177,15 @@ describe("buildChatRequest", () => {
       ]);
     });
 
-    it("validates --search-topic and --search-time-range enums", () => {
-      expect(() =>
-        buildChatRequest(msgs, "m", { search: { enabled: true, topic: "sports" as any } }),
-      ).toThrow(/--search-topic/);
+    it("never sends topic — the API reference does not document it for the search tools", () => {
+      const req = buildChatRequest(msgs, "m", { search: { enabled: true, broadEnabled: true, topic: "news" } as any });
+      expect(req.tools).toEqual([
+        { type: "octen_search", parameters: {} },
+        { type: "octen_broad_search", parameters: {} },
+      ]);
+    });
+
+    it("validates the --search-time-range enum", () => {
       expect(() =>
         buildChatRequest(msgs, "m", { search: { enabled: true, timeRange: "decade" } }),
       ).toThrow(/--search-time-range/);
@@ -254,7 +257,6 @@ describe("buildChatRequest", () => {
         search: {
           broadEnabled: true,
           maxQueries: 3,
-          topic: "news",
           count: 10,
           timeRange: "week",
           includeDomains: ["example.com"],
@@ -265,7 +267,6 @@ describe("buildChatRequest", () => {
           type: "octen_broad_search",
           parameters: {
             max_queries: 3,
-            topic: "news",
             count: 10,
             time_range: "week",
             include_domains: ["example.com"],
@@ -295,11 +296,11 @@ describe("buildChatRequest", () => {
 
     it("builds both tools with shared options when --search and --broad-search are combined", () => {
       const req = buildChatRequest(msgs, "m", {
-        search: { enabled: true, broadEnabled: true, topic: "general", language: ["ja"] },
+        search: { enabled: true, broadEnabled: true, timeRange: "week", language: ["ja"] },
       });
       expect(req.tools).toEqual([
-        { type: "octen_search", parameters: { topic: "general", language: ["ja"] } },
-        { type: "octen_broad_search", parameters: { topic: "general", language: ["ja"] } },
+        { type: "octen_search", parameters: { time_range: "week", language: ["ja"] } },
+        { type: "octen_broad_search", parameters: { time_range: "week", language: ["ja"] } },
       ]);
     });
   });

@@ -263,7 +263,8 @@ export function registerMonitor(program: Command): void {
     .description("List a monitor's runs")
     .option("--status <status>", "queued|processing|completed|skipped|failed",
       parseChoiceOpt("--status", ["queued", "processing", "completed", "skipped", "failed"]))
-    .option("--only-changes", "only runs that found changes")
+    .option("--only-changed", "only runs that detected changes or new results")
+    .option("--only-notified", "only runs that met the notify condition")
     .option("--order-by <order>", "time_desc|time_asc", parseChoiceOpt("--order-by", ["time_desc", "time_asc"]))
     .option("--limit <n>", "1-100", parseIntOpt("--limit"))
     .option("--cursor <cursor>", "next_cursor from the previous page")

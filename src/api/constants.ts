@@ -53,7 +53,6 @@ export const LIMITS = {
   maxActivities: { min: 1, max: 20 },
   maxEntityNews: { min: 1, max: 20 },
   placesCount: { min: 1, max: 20 },
-  maxReviews: { min: 0, max: 5 },
   placeRadius: { min: 1, max: 50_000 },
   latitude: { min: -90, max: 90 },
   longitude: { min: -180, max: 180 },
@@ -61,7 +60,6 @@ export const LIMITS = {
   snippetMaxTokens: { min: 100, max: 100_000 },
 } as const;
 
-export const TOPIC_OPTIONS = ["general", "news"] as const;
 export const TIME_BASIS_OPTIONS = ["auto", "published", "crawled"] as const;
 export const TIME_RANGE_OPTIONS = ["day", "week", "month", "year", "d", "w", "m", "y"] as const;
 export const SAFESEARCH_OPTIONS = ["off", "strict"] as const;

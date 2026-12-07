@@ -46,24 +46,20 @@ describe("buildEmbeddingRequest", () => {
       model: "4b",
       dimension: 512,
       inputType: "query",
-      truncation: true,
     });
     expect(req.input).toEqual(["a", "b"]);
     expect(req.model).toBe("octen-embedding-4b");
     expect(req.dimension).toBe(512);
     expect(req.input_type).toBe("query");
-    expect(req.truncation).toBe(true);
     // no camelCase leak
     expect((req as any).inputType).toBeUndefined();
   });
 
-  it("preserves truncation: false (falsy but explicit)", () => {
-    const req = buildEmbeddingRequest("hello", { truncation: false });
-    expect(req.truncation).toBe(false);
-  });
-
-  it("omits truncation when not provided", () => {
-    const req = buildEmbeddingRequest("hello", {});
-    expect(Object.keys(req)).not.toContain("truncation");
+  // The API reference does not document truncation, so an options object that still carries it sends nothing.
+  it("never sends truncation", () => {
+    for (const truncation of [true, false]) {
+      const req = buildEmbeddingRequest("hello", { truncation } as any);
+      expect(Object.keys(req)).toEqual(["input"]);
+    }
   });
 });

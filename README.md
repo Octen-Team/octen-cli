@@ -288,11 +288,11 @@ Exits non-zero when not logged in.
 Search the live web.
 
 ```sh
-octen search "latest LLM benchmarks" -n 10 --topic news --highlight --time-range week
+octen search "latest LLM benchmarks" -n 10 --highlight --time-range week
 octen search "EU AI Act obligations for general-purpose models" -n 5 --result-type dynamic --highlight
 ```
 
-Options: `-n` (result count 1–100), `--topic` (general|news), `--result-type` (standard|dynamic), `--highlight` (+`--highlight-max-tokens`, 100–20000), `--time-range` (day|week|month|year or d|w|m|y), `--start-time`/`--end-time` (YYYY-MM-DD or ISO datetime), `--include-domains`, `--exclude-domains`, `--language` (comma-separated ISO 639-1 codes, e.g. `en,ja` — one of `ar de en es fr hi id it ja ko nl pl pt ru th tr vi zh`), `--full-content` (+`--full-content-max-tokens`, 100–100000), `--images`, `--format` (text|markdown), `--safesearch`.
+Options: `-n` (result count 1–100), `--result-type` (standard|dynamic), `--highlight` (+`--highlight-max-tokens`, 100–20000), `--time-range` (day|week|month|year or d|w|m|y), `--start-time`/`--end-time` (YYYY-MM-DD or ISO datetime), `--include-domains`, `--exclude-domains`, `--language` (comma-separated ISO 639-1 codes, e.g. `en,ja` — one of `ar de en es fr hi id it ja ko nl pl pt ru th tr vi zh`), `--full-content` (+`--full-content-max-tokens`, 100–100000), `--images`, `--format` (text|markdown), `--safesearch`.
 
 `--result-type standard` (the default) returns results as the flags specify, and with `--highlight` the `--highlight-max-tokens` cap applies as given. With `dynamic`, only the relevant results come back, so `-n` is a maximum (fewer, possibly none, can come back), and Octen may adjust the highlight length per result. In the JSON output of `octen search`, `meta.result_type` echoes the value used.
 
@@ -340,12 +340,12 @@ Real-world places as structured cards: name, category, address, coordinates, pho
 octen place "coffee shop" --latitude 35.6812 --longitude 139.7671
 octen place "ramen in Shinjuku"
 octen place "museums" --city Lisbon
-octen place "coffee shop" --latitude 35.6812 --longitude 139.7671 --max-reviews 3
+octen place "coffee shop" --latitude 35.6812 --longitude 139.7671 --radius 500
 ```
 
 Pass `--latitude` and `--longitude` to search around a point — each card then carries its `distance` — and `--radius` (metres, 1–50000) to cap how far. When only the city is known, use `--city` / `--region` / `--country`. A query that names its own area needs neither.
 
-Options: `-n` (places, 1–20), `--max-reviews` (0–5, off by default), `--web` (+`--web-count`) to also return pages about these places.
+Options: `-n` (places, 1–20), `--web` (+`--web-count`) to also return pages about these places.
 
 The places arrive in `data.places`; `data.results` is where the optional web pages go.
 
@@ -379,7 +379,7 @@ octen broad-search "compare cloud GPU pricing across providers" --max-queries 5 
 octen broad-search "compare cloud GPU pricing across providers" --max-queries 5 -n 5 --result-type dynamic --highlight
 ```
 
-Options: `--max-queries` (decompose into up to N sub-queries, 1–30, default 5), plus all `octen search` flags (`-n/--count` per sub-query, `--topic`, `--result-type` (standard|dynamic, applied to every sub-query; the response does not echo it), `--highlight`, `--full-content`, `--time-range`, `--start-time`/`--end-time`, `--include-domains`/`--exclude-domains`, `--include-text`/`--exclude-text`, `--language`, `--images`, `--format`, `--safesearch`).
+Options: `--max-queries` (decompose into up to N sub-queries, 1–30, default 5), plus all `octen search` flags (`-n/--count` per sub-query, `--result-type` (standard|dynamic, applied to every sub-query; the response does not echo it), `--highlight`, `--full-content`, `--time-range`, `--start-time`/`--end-time`, `--include-domains`/`--exclude-domains`, `--include-text`/`--exclude-text`, `--language`, `--images`, `--format`, `--safesearch`).
 
 ---
 
@@ -396,7 +396,7 @@ It posts to its own endpoint, `/search-premier`, which takes the request `/searc
 
 **Use `octen search` by default.** Premier takes longer, and it is billed at its own per-call rate, which a Search Plan's unlimited searches do not cover.
 
-Options: every `octen search` flag except `--topic`. That includes `--result-type` (`standard`|`dynamic`), which works as it does on `octen search`; the two commands differ in endpoint, retrieval depth and billing, not in flags.
+Options: every `octen search` flag. That includes `--result-type` (`standard`|`dynamic`), which works as it does on `octen search`; the two commands differ in endpoint, retrieval depth and billing, not in flags.
 
 A token cap given without its switch is not dropped here: `--highlight-max-tokens` alone caps the highlights, and `--full-content-max-tokens` without `--full-content` exits 2, since it would return no content.
 
@@ -461,7 +461,7 @@ Sampling: `--temperature`, `--top-p`, `--top-k`, `--min-p`, `--top-a`, `--repeti
 
 Reasoning: `--reasoning-effort` (xhigh|high|medium|low|minimal|none), `--reasoning-max-tokens`. When a model emits reasoning it is shown under a dim `reasoning:` prefix in pretty mode.
 
-Web search (only meaningful with `--search` and/or `--broad-search`): `--search-max-searches <n>` (octen_search only; default 5), `--search-max-queries <n>` (octen_broad_search only; 1-30, default 5), `--search-topic` (general|news), `--search-count <n>` (1-100), `--search-include-domains <list>`, `--search-exclude-domains <list>`, `--search-include-text <list>`/`--search-exclude-text <list>` (max 5 each), `--search-time-basis` (auto|published|crawled), `--search-time-range` (day|week|month|year or d|w|m|y), `--search-start-time <when>`, `--search-end-time <when>`, `--search-format` (markdown|text), `--search-safesearch` (off|strict), `--search-language <list>` (comma-separated ISO 639-1 codes, e.g. `en,ja` — one of `ar de en es fr hi id it ja ko nl pl pt ru th tr vi zh`), `--search-include-images`, `--search-full-content` (+`--search-full-content-max-tokens <n>`), `--search-highlight-max-tokens <n>`. The shared options apply to whichever tool(s) are enabled.
+Web search (only meaningful with `--search` and/or `--broad-search`): `--search-max-searches <n>` (octen_search only; default 5), `--search-max-queries <n>` (octen_broad_search only; 1-30, default 5), `--search-count <n>` (1-100), `--search-include-domains <list>`, `--search-exclude-domains <list>`, `--search-include-text <list>`/`--search-exclude-text <list>` (max 5 each), `--search-time-basis` (auto|published|crawled), `--search-time-range` (day|week|month|year or d|w|m|y), `--search-start-time <when>`, `--search-end-time <when>`, `--search-format` (markdown|text), `--search-safesearch` (off|strict), `--search-language <list>` (comma-separated ISO 639-1 codes, e.g. `en,ja` — one of `ar de en es fr hi id it ja ko nl pl pt ru th tr vi zh`), `--search-include-images`, `--search-full-content` (+`--search-full-content-max-tokens <n>`), `--search-highlight-max-tokens <n>`. The shared options apply to whichever tool(s) are enabled.
 
 ---
 
@@ -475,7 +475,7 @@ octen embed "semantic search query" -m 4b
 
 Accepts multiple positional args, `--file <path>` (one text per line), or stdin. Use `--json` (global flag) to print the raw vector array.
 
-Options: `-m/--model` (0.6b|4b|8b or full ID), `--dimension`, `--input-type` (query|document), `--truncation`/`--no-truncation`.
+Options: `-m/--model` (0.6b|4b|8b or full ID), `--dimension`, `--input-type` (query|document).
 
 ---
 
@@ -575,7 +575,7 @@ octen monitor delete mon_123
 | `pause <id>` / `resume <id>` | Stop or restart scheduled runs |
 | `delete <id>` | Delete a monitor; asks first unless `--yes` |
 | `trigger <id>` | Run it now, outside the schedule |
-| `runs <id>` / `run <id> <run_id>` | List runs, or show one with its items |
+| `runs <id>` / `run <id> <run_id>` | List runs (`--status`, `--only-changed`, `--only-notified`, `--order-by`, `--limit`, `--cursor`), or show one with its items |
 | `events <id>` | What it found (`--run`, `--order-by`, `--limit` 1–20, `--cursor`) |
 
 Options of `create` and `update`: `--topic` or `--page` (repeatable), `--field name:type[:description]` (type `string`, `number` or `boolean`, repeatable), `--include-domains` / `--exclude-domains` (topic monitors), `--name`, `--condition`, `--interval` (`5m`–`59m`, `1h`–`100h` or `1d`–`30d`; the API runs it hourly when unset) or `--cron` with `--timezone`, `--webhook`, `--email` (repeatable), `--metadata key=value` (repeatable), and `--params '<json>'` or `--params @file.json` for any other request field. `update` also takes `--status`, `--clear condition,webhook,email,metadata` and `--rotate-secret`; its `--email` replaces all existing recipients and its `--metadata` all existing pairs, so pass every value you want to keep.

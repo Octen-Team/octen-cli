@@ -109,16 +109,11 @@ describe("embed command", () => {
     expect(body.input_type).toBe("query");
   });
 
-  it("passes --no-truncation to request body as truncation: false", async () => {
-    const prog = makeProgram();
-    await prog.parseAsync([
-      "node", "octen", "embed", "hello",
-      "--no-truncation", "--json", "--api-key", "k",
-    ]);
-
-    const [, init] = fetchSpy.mock.calls[0];
-    const body = JSON.parse((init as RequestInit).body as string);
-    expect(body.truncation).toBe(false);
+  it.each(["--truncation", "--no-truncation"])("does not accept %s", async (flag) => {
+    await expect(
+      makeProgram().parseAsync(["node", "octen", "embed", "hello", flag, "--json", "--api-key", "k"]),
+    ).rejects.toThrow(new RegExp(`unknown option '${flag}'`));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("passes full model id through without aliasing", async () => {

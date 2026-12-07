@@ -4,10 +4,10 @@ import { OctenValidationError } from "../../src/api/errors.js";
 
 describe("buildBroadSearchRequest", () => {
   it("nests per-query options under search_options and keeps query/max_queries at top level", () => {
-    expect(buildBroadSearchRequest("hi", { maxQueries: 3, count: 10, topic: "news" })).toEqual({
+    expect(buildBroadSearchRequest("hi", { maxQueries: 3, count: 10, safesearch: "off" })).toEqual({
       query: "hi",
       max_queries: 3,
-      search_options: { count: 10, topic: "news" },
+      search_options: { count: 10, safesearch: "off" },
     });
   });
   it("omits search_options when no per-query options are given", () => {
@@ -31,7 +31,7 @@ describe("buildBroadSearchRequest", () => {
   });
   it("validates inner search options too (count range, enums)", () => {
     expect(() => buildBroadSearchRequest("hi", { count: 101 })).toThrow(OctenValidationError);
-    expect(() => buildBroadSearchRequest("hi", { topic: "bogus" as never })).toThrow(OctenValidationError);
+    expect(() => buildBroadSearchRequest("hi", { safesearch: "bogus" as never })).toThrow(OctenValidationError);
   });
   it("maps highlight/full_content into nested objects inside search_options", () => {
     expect(buildBroadSearchRequest("hi", { highlight: true, highlightMaxTokens: 300 })).toMatchObject({
