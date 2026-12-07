@@ -34,6 +34,13 @@ before any request is sent.
 - **`octen embed --truncation` / `--no-truncation`** are removed, with no
   replacement: the API reference does not document `truncation`.
 
+### Changed
+
+- Requires `@octen.ai/sdk` 0.6.0 or later.
+- The bundled skills are resynced from `octen-skills`: `octen-place-search` no
+  longer documents `places.max_reviews`, and `octen-monitor` lists the
+  `only_changed` and `only_notified` run filters.
+
 ## [0.15.0] — 2026-12-02
 
 ### Added
