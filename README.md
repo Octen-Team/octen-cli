@@ -441,7 +441,7 @@ Pretty output truncates page content to ~500 chars and lists at most 10 links an
 Chat completion with optional streaming.
 
 ```sh
-octen chat "Summarize the Octen docs" -m anthropic/claude-haiku-4.5
+octen chat "Summarize the Octen docs" -m anthropic/claude-haiku-5.5
 ```
 
 Streaming is on by default when output is a TTY; use `--no-stream` to get a single JSON response. Pass `-i` for interactive REPL mode. Set `OCTEN_CHAT_MODEL` to avoid specifying `-m` every time.
@@ -449,8 +449,8 @@ Streaming is on by default when output is a TTY; use `--no-stream` to get a sing
 **Web search** is powered by built-in server tools. Pass `--search` to let the model search the web via the `octen_search` tool (the old `--web-search on` flag has been removed), and/or `--broad-search` to enable the `octen_broad_search` tool, which fans a question out into several sub-queries for comprehensive coverage — both may be enabled together:
 
 ```sh
-octen chat "What launched at the latest Octen event?" -m anthropic/claude-haiku-4.5 --search --search-count 10
-octen chat "Compare cloud GPU pricing across providers" -m anthropic/claude-haiku-4.5 --broad-search --search-max-queries 5
+octen chat "What launched at the latest Octen event?" -m anthropic/claude-haiku-5.5 --search --search-count 10
+octen chat "Compare cloud GPU pricing across providers" -m anthropic/claude-haiku-5.5 --broad-search --search-max-queries 5
 ```
 
 When search runs, cited sources are listed after the answer (pretty mode) and the raw response includes `search_results` and per-message `annotations`.
