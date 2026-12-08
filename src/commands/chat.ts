@@ -100,7 +100,7 @@ export function registerChat(program: Command) {
     .command("chat")
     .argument("[prompt]", "prompt (or read stdin / use -i)")
     .description("Chat completion")
-    .option("-m, --model <id>", "model ID, e.g. anthropic/claude-haiku-4.5 (required unless OCTEN_CHAT_MODEL is set)")
+    .option("-m, --model <id>", "model ID, e.g. anthropic/claude-haiku-5.5 (required unless OCTEN_CHAT_MODEL is set)")
     .option("--system <s>", "system message")
     .option("--cache-system", "send the system message as a cache_control ephemeral block")
     // ── Web search (octen_search / octen_broad_search tools) ────────────────

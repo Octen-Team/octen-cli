@@ -38,7 +38,7 @@ const CLIENT_TIMEOUT_MS = 180_000;
 const TEST_TIMEOUT_MS = 200_000;
 
 // Known-good models per the task brief.
-const CHAT_MODEL = "anthropic/claude-haiku-4.5";
+const CHAT_MODEL = "anthropic/claude-haiku-5.5";
 const CHAT_MODEL_FALLBACK = "openai/gpt-5.4";
 
 // A small image URL for VL embedding image content.
