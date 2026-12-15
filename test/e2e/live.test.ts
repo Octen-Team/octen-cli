@@ -587,6 +587,18 @@ describe.skipIf(!API_KEY)("LIVE Octen API parameter matrix", () => {
       );
     }
 
+    // Paired: HTML only when asked, so a server that always sends it would fail the second case.
+    it(
+      "fetch: html returns the page source; omitted returns none",
+      async () => {
+        const withHtml = await client.request<any>(ENDPOINTS.extract, buildExtractRequest(URLS, { html: true }));
+        expect(withHtml.data.results[0].html?.content).toContain("<title>Example Domain</title>");
+        const without = await client.request<any>(ENDPOINTS.extract, buildExtractRequest(URLS, {}));
+        expect(without.data.results[0]).not.toHaveProperty("html");
+      },
+      TEST_TIMEOUT_MS,
+    );
+
     it(
       "fetch: links (bare)",
       async () => {
