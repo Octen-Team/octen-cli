@@ -7,6 +7,7 @@ const MAX_CONTENT = 500;
 // Response text is cleaned before it reaches the terminal; a non-string reads as empty.
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const line = (v: unknown): string => printableLine(str(v));
+const num = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
 /** Links and media lists are capped like content: first N entries unless --full. */
 const MAX_LIST = 10;
 
@@ -52,11 +53,11 @@ function formatFooter(meta: ExtractMeta | undefined): string | undefined {
   const lines: string[] = [];
   const usage = meta.usage;
   const parts: string[] = [];
-  if (usage?.total_urls != null)
-    parts.push(`${usage.successful_urls ?? 0}/${usage.total_urls} successful`);
+  const total = num(usage?.total_urls);
+  if (total != null) parts.push(`${num(usage?.successful_urls) ?? 0}/${total} successful`);
   const byMode = usage?.successful_by_mode;
   if (byMode)
-    parts.push(`billed: ${byMode.standard_urls ?? 0} standard, ${byMode.advanced_urls ?? 0} advanced`);
+    parts.push(`billed: ${num(byMode.standard_urls) ?? 0} standard, ${num(byMode.advanced_urls) ?? 0} advanced`);
   if (parts.length) lines.push(pc.dim(parts.join(" · ")));
   if (str(meta.warning)) lines.push(pc.yellow(`warning: ${line(meta.warning)}`));
   return lines.length ? lines.join("\n") : undefined;
@@ -146,7 +147,8 @@ export function renderExtract(data: any, full = false, requestedMode?: string, h
           lines.push(pc.dim("  hint: retry with --mode advanced"));
         }
 
-        lines.push(...formatHtml(item.html, full, htmlRequested));
+        // One push per line: a page can have more lines than a call takes arguments.
+        for (const l of formatHtml(item.html, full, htmlRequested)) lines.push(l);
       }
 
       return lines.join("\n");

@@ -296,6 +296,13 @@ describe("renderExtract html", () => {
     expect(out).toContain(`     ${line}`);
   });
 
+  // Many short lines must not be passed as one argument each (engine argument limit).
+  it("prints a page with many short lines with --full", () => {
+    const many = Array.from({ length: 300_000 }, () => "<br>").join("\n");
+    const out = renderExtract(ok({ html: { content: many } }), true, undefined, true);
+    expect(out.split("\n").length).toBeGreaterThan(300_000);
+  });
+
   it("puts HTML after the links and media lists", () => {
     const res = ok({
       html: { content: "<p>x</p>" },
@@ -413,6 +420,14 @@ describe("renderExtract with a hostile or malformed response", () => {
       }
     });
   }
+
+  it("prints no response text through the billing footer", () => {
+    const res = {
+      data: { results: [{ url: "https://a.test/", status: "success" }] },
+      meta: { usage: { total_urls: "1\u001b[2J", successful_urls: "1\u001b[2J", successful_by_mode: { standard_urls: "1\u001b[2J", advanced_urls: 0 } } },
+    };
+    expect(plain(renderExtract(res))).not.toContain(ESC);
+  });
 
   it("cleans an error envelope's msg", () => {
     assertClean(renderExtract({ data: { results: [] }, code: 400, msg: "bad\u001b[2J\rreq" }));
