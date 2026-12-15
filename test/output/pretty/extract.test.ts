@@ -358,3 +358,88 @@ describe("renderExtract html", () => {
     expect(out).toContain("warning: neutral note");
   });
 });
+
+// Response text is somebody else's page; mirrors the hostile-response tests in search.test.ts.
+describe("renderExtract with a hostile or malformed response", () => {
+  const ESC = "\u001b";
+  // Strip only picocolors' colour codes (CI turns colour on); the fixtures use a
+  // clear-screen sequence, which this does not remove, and its escaped form is asserted.
+  // eslint-disable-next-line no-control-regex
+  const plain = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
+  const bad = (s: string) => `${s}\u001b[2J\r${s}`;
+  // Three results: highlights suppress full_content, and error_message is printed only on failure.
+  const hostile = {
+    data: {
+      results: [
+        {
+          url: bad("https://a.test/"),
+          status: "success",
+          title: bad("Title"),
+          category: { primary: bad("Cat") },
+          page_structure: { primary: bad("Struct") },
+          resolved_mode: bad("standard"),
+          favicon: bad("https://a.test/f.ico"),
+          cover_image: { url: bad("https://a.test/c.png") },
+          images: [{ url: bad("https://a.test/i.png") }],
+          videos: [{ url: bad("https://a.test/v.mp4") }],
+          audio: [{ url: bad("https://a.test/a.mp3") }],
+          links: [{ url: bad("https://b.test/"), anchor_text: bad("anchor") }],
+          highlights: [bad("hl one"), bad("hl two")],
+        },
+        { url: "https://c.test/", status: "success", full_content: bad("Body") },
+        { url: "https://d.test/", status: "failed", error_message: bad("Err") },
+      ],
+    },
+    code: 0,
+    meta: { warning: bad("warn") },
+  };
+
+  const assertClean = (out: string) => {
+    const p = plain(out);
+    expect(p).not.toContain(ESC);
+    expect(p).not.toContain("\r");
+    expect(p).toContain("\\x1b[2J");
+  };
+
+  for (const full of [false, true]) {
+    it(`writes no control character from any field (full=${full})`, () => {
+      const out = renderExtract(hostile, full, undefined, true);
+      assertClean(out);
+      // Every field's text still reaches the screen.
+      for (const s of ["Title", "Cat", "Struct", "f.ico", "c.png", "i.png", "v.mp4", "a.mp3", "anchor", "hl two", "Body", "Err", "warn"]) {
+        expect(plain(out)).toContain(s);
+      }
+    });
+  }
+
+  it("cleans an error envelope's msg", () => {
+    assertClean(renderExtract({ data: { results: [] }, code: 400, msg: "bad\u001b[2J\rreq" }));
+  });
+
+  it("prints a non-string envelope msg rather than dropping it", () => {
+    expect(plain(renderExtract({ data: { results: [] }, code: 500, msg: 1234 }))).toContain("error: 1234");
+  });
+
+  it("does not throw when scalar fields are not strings", () => {
+    const res = {
+      data: {
+        results: [
+          {
+            url: 1, status: "success", title: 2, resolved_mode: 3, favicon: 4,
+            category: { primary: 5 }, page_structure: { primary: 6 }, cover_image: { url: 7 },
+            images: [{ url: 8 }], links: [{ url: 9, anchor_text: 10 }], highlights: [11, "h"],
+          },
+          { url: "https://c.test/", status: "success", full_content: 12 },
+          { url: "https://d.test/", status: "failed", error_message: 13 },
+        ],
+      },
+      meta: { warning: 14 },
+    };
+    for (const full of [false, true]) expect(() => renderExtract(res, full, undefined, true)).not.toThrow();
+  });
+
+  it("keeps the fallback when a failed result has no error_message", () => {
+    const res = { data: { results: [{ url: "https://d.test/", status: "failed" }] } };
+    expect(plain(renderExtract(res))).toContain("failed: (unknown error)");
+  });
+});

@@ -1,8 +1,12 @@
 import pc from "picocolors";
 import type { ExtractItem, ExtractLink, ExtractMeta } from "../../api/extract.js";
-import { printable } from "../../util/terminalText.js";
+import { printable, printableLine } from "../../util/terminalText.js";
 
 const MAX_CONTENT = 500;
+
+// Response text is cleaned before it reaches the terminal; a non-string reads as empty.
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const line = (v: unknown): string => printableLine(str(v));
 /** Links and media lists are capped like content: first N entries unless --full. */
 const MAX_LIST = 10;
 
@@ -17,13 +21,13 @@ function formatList(label: string, entries: string[], full: boolean): string[] {
 }
 
 function formatLink(l: ExtractLink): string {
-  const anchor = l.anchor_text ? ` ${pc.dim(`— ${l.anchor_text}`)}` : "";
+  const anchor = str(l.anchor_text) ? ` ${pc.dim(`— ${line(l.anchor_text)}`)}` : "";
   const ext = l.is_external ? ` ${pc.dim("[external]")}` : "";
-  return `${l.url ?? ""}${anchor}${ext}`;
+  return `${line(l.url)}${anchor}${ext}`;
 }
 
 const mediaUrls = (list?: { url?: string }[]): string[] =>
-  (list ?? []).map((m) => m.url).filter((u): u is string => !!u);
+  (list ?? []).map((m) => line(m.url)).filter((u) => !!u);
 
 /**
  * The HTML section, last in a successful result. The count is the raw length;
@@ -54,7 +58,7 @@ function formatFooter(meta: ExtractMeta | undefined): string | undefined {
   if (byMode)
     parts.push(`billed: ${byMode.standard_urls ?? 0} standard, ${byMode.advanced_urls ?? 0} advanced`);
   if (parts.length) lines.push(pc.dim(parts.join(" · ")));
-  if (meta.warning) lines.push(pc.yellow(`warning: ${meta.warning}`));
+  if (str(meta.warning)) lines.push(pc.yellow(`warning: ${line(meta.warning)}`));
   return lines.length ? lines.join("\n") : undefined;
 }
 
@@ -83,7 +87,7 @@ export function renderExtract(data: any, full = false, requestedMode?: string, h
     const code = (data as any)?.code;
     const msg = (data as any)?.msg;
     if (code != null && code !== 0 && msg) {
-      return pc.red(`error: ${msg}`);
+      return pc.red(`error: ${printableLine(String(msg))}`);
     }
     return pc.dim("No results.");
   }
@@ -93,39 +97,39 @@ export function renderExtract(data: any, full = false, requestedMode?: string, h
       const lines: string[] = [];
 
       // Bold URL header
-      lines.push(pc.bold(item.url));
+      lines.push(pc.bold(line(item.url)));
 
       if (item.status === "failed") {
-        lines.push(pc.red(`  failed: ${item.error_message ?? "(unknown error)"}`));
+        lines.push(pc.red(`  failed: ${line(item.error_message) || "(unknown error)"}`));
         // resolved_mode is absent on failure, so only the requested mode can rule it out.
         if (requestedMode !== "advanced") lines.push(pc.dim("  hint: retry with --mode advanced"));
       } else {
         // Dim metadata line: category / page_structure
-        const catPrimary = item.category?.primary;
-        const structPrimary = item.page_structure?.primary;
+        const catPrimary = line(item.category?.primary);
+        const structPrimary = line(item.page_structure?.primary);
         if (catPrimary || structPrimary) {
           const parts = [catPrimary, structPrimary].filter(Boolean).join(" / ");
           lines.push(pc.dim(`  ${parts}`));
         }
 
         // Title
-        if (item.title) lines.push(`  ${item.title}`);
+        if (line(item.title)) lines.push(`  ${line(item.title)}`);
 
         // The mode actually used — may differ from the requested one.
-        if (item.resolved_mode) lines.push(pc.dim(`  mode: ${item.resolved_mode}`));
+        if (line(item.resolved_mode)) lines.push(pc.dim(`  mode: ${line(item.resolved_mode)}`));
 
         // Media identity: favicon (default) + cover image (with --images)
-        if (item.favicon) lines.push(pc.dim(`  favicon: ${item.favicon}`));
-        if (item.cover_image?.url) lines.push(pc.dim(`  cover: ${item.cover_image.url}`));
+        if (line(item.favicon)) lines.push(pc.dim(`  favicon: ${line(item.favicon)}`));
+        if (line(item.cover_image?.url)) lines.push(pc.dim(`  cover: ${line(item.cover_image?.url)}`));
 
         // Snippet: prefer joined highlights, else truncated full_content
         if (item.highlights && item.highlights.length > 0) {
-          lines.push(`  ${item.highlights.join(" ")}`);
-        } else if (item.full_content) {
-          const raw = item.full_content;
+          lines.push(`  ${item.highlights.map((h) => printable(str(h))).join(" ")}`);
+        } else if (str(item.full_content)) {
+          const raw = str(item.full_content);
           const snippet =
             !full && raw.length > MAX_CONTENT ? raw.slice(0, MAX_CONTENT) + "…" : raw;
-          lines.push(`  ${snippet}`);
+          lines.push(`  ${printable(snippet)}`);
         }
 
         lines.push(...formatList("images", mediaUrls(item.images), full));
