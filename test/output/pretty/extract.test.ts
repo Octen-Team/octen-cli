@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderExtract } from "../../../src/output/pretty/extract.js";
+import { renderExtract, renderExtractChunks } from "../../../src/output/pretty/extract.js";
 import { printable } from "../../../src/util/terminalText.js";
 
 // Primary fixture mirrors the REAL Octen API envelope: results live at data.results.
@@ -458,5 +458,32 @@ describe("renderExtract with a hostile or malformed response", () => {
   it("keeps the fallback when a failed result has no error_message", () => {
     const res = { data: { results: [{ url: "https://d.test/", status: "failed" }] } };
     expect(plain(renderExtract(res))).toContain("failed: (unknown error)");
+  });
+});
+
+describe("renderExtractChunks", () => {
+  const data = {
+    data: {
+      results: [
+        { url: "https://a.test", status: "success", title: "A", html: { content: "<p>a</p>\n<p>a2</p>" } },
+        { url: "https://b.test", status: "failed", error_message: "boom" },
+        { url: "https://c.test", status: "success", title: "C", html: { content: "<p>c</p>" } },
+      ],
+    },
+    meta: { usage: { total_urls: 3, successful_urls: 2, successful_by_mode: { standard_urls: 2, advanced_urls: 0 } } },
+  };
+
+  it("joins to exactly the single-string output", () => {
+    for (const full of [false, true])
+      expect(renderExtractChunks(data, full, undefined, true).join("")).toBe(renderExtract(data, full, undefined, true));
+    expect(renderExtractChunks({}).join("")).toBe(renderExtract({}));
+  });
+
+  it("keeps each page's full HTML in its own chunk", () => {
+    const chunks = renderExtractChunks(data, true, undefined, true);
+    const withA = chunks.filter((c) => c.includes("<p>a</p>"));
+    expect(withA).toHaveLength(1);
+    expect(withA[0]).not.toContain("<p>c</p>");
+    expect(withA[0]).not.toContain("https://a.test");
   });
 });

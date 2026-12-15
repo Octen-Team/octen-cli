@@ -153,6 +153,28 @@ describe("extract command", () => {
     expect(body.include_html).toEqual({});
   });
 
+  // Each page's HTML is written on its own, so a batch never has to fit in one string.
+  it("writes each page's full HTML in a separate chunk", async () => {
+    fetchSpy.mockImplementation(async () =>
+      jsonResponse({
+        data: {
+          results: [
+            { url: "https://a.test", status: "success", html: { content: "<p>page-a</p>" } },
+            { url: "https://b.test", status: "success", html: { content: "<p>page-b</p>" } },
+          ],
+        },
+        code: 0,
+        msg: "success",
+      }),
+    );
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://a.test", "https://b.test", "--html", "--full", "--pretty", "--api-key", "k"]);
+    const writes = writeSpy.mock.calls.map((c) => String(c[0]));
+    expect(writes.join("")).toContain("page-a");
+    expect(writes.join("")).toContain("page-b");
+    expect(writes.some((w) => w.includes("page-a") && w.includes("page-b"))).toBe(false);
+  });
+
   // Proves the command passes --html down to the renderer, not just to the request.
   it("reports a missing HTML in pretty mode only with --html", async () => {
     // Two runs, so each needs a fresh Response body.

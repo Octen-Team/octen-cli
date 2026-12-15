@@ -69,6 +69,19 @@ function formatFooter(meta: ExtractMeta | undefined): string | undefined {
  * @param htmlRequested whether `--html` was passed; only then is a missing HTML reported.
  */
 export function renderExtract(data: any, full = false, requestedMode?: string, htmlRequested = false): string {
+  return renderExtractChunks(data, full, requestedMode, htmlRequested).join("");
+}
+
+/**
+ * The same output as `renderExtract`, in chunks: each result's header and its HTML
+ * are separate, so `--full` on a batch of large pages never has to fit in one string.
+ */
+export function renderExtractChunks(
+  data: any,
+  full = false,
+  requestedMode?: string,
+  htmlRequested = false,
+): string[] {
   // The Octen API wraps the payload in an envelope: { data: { results }, code, msg, ... }.
   // Unwrap to the inner body only when `data.data` is a non-array object (the real
   // API shape); fall back to the raw object otherwise so un-enveloped inputs still work.
@@ -88,74 +101,75 @@ export function renderExtract(data: any, full = false, requestedMode?: string, h
     const code = (data as any)?.code;
     const msg = (data as any)?.msg;
     if (code != null && code !== 0 && msg) {
-      return pc.red(`error: ${printableLine(String(msg))}`);
+      return [pc.red(`error: ${printableLine(String(msg))}`)];
     }
-    return pc.dim("No results.");
+    return [pc.dim("No results.")];
   }
 
-  const blocks = items
-    .map((item) => {
-      const lines: string[] = [];
+  const chunks: string[] = [];
+  items.forEach((item, i) => {
+    const lines: string[] = [];
+    let html: string[] = [];
 
-      // Bold URL header
-      lines.push(pc.bold(line(item.url)));
+    // Bold URL header
+    lines.push(pc.bold(line(item.url)));
 
-      if (item.status === "failed") {
-        lines.push(pc.red(`  failed: ${line(item.error_message) || "(unknown error)"}`));
-        // resolved_mode is absent on failure, so only the requested mode can rule it out.
-        if (requestedMode !== "advanced") lines.push(pc.dim("  hint: retry with --mode advanced"));
-      } else {
-        // Dim metadata line: category / page_structure
-        const catPrimary = line(item.category?.primary);
-        const structPrimary = line(item.page_structure?.primary);
-        if (catPrimary || structPrimary) {
-          const parts = [catPrimary, structPrimary].filter(Boolean).join(" / ");
-          lines.push(pc.dim(`  ${parts}`));
-        }
-
-        // Title
-        if (line(item.title)) lines.push(`  ${line(item.title)}`);
-
-        // The mode actually used — may differ from the requested one.
-        if (line(item.resolved_mode)) lines.push(pc.dim(`  mode: ${line(item.resolved_mode)}`));
-
-        // Media identity: favicon (default) + cover image (with --images)
-        if (line(item.favicon)) lines.push(pc.dim(`  favicon: ${line(item.favicon)}`));
-        if (line(item.cover_image?.url)) lines.push(pc.dim(`  cover: ${line(item.cover_image?.url)}`));
-
-        // Snippet: prefer joined highlights, else truncated full_content
-        if (item.highlights && item.highlights.length > 0) {
-          lines.push(`  ${item.highlights.map((h) => printable(str(h))).join(" ")}`);
-        } else if (str(item.full_content)) {
-          const raw = str(item.full_content);
-          const snippet =
-            !full && raw.length > MAX_CONTENT ? raw.slice(0, MAX_CONTENT) + "…" : raw;
-          lines.push(`  ${printable(snippet)}`);
-        }
-
-        lines.push(...formatList("images", mediaUrls(item.images), full));
-        lines.push(...formatList("videos", mediaUrls(item.videos), full));
-        lines.push(...formatList("audio", mediaUrls(item.audio), full));
-        lines.push(...formatList("links", (item.links ?? []).map(formatLink), full));
-
-        // Standard can report "success" with only a page skeleton; advanced often recovers it.
-        if (
-          structPrimary === "No Main Content" &&
-          item.resolved_mode !== "advanced" &&
-          requestedMode !== "advanced"
-        ) {
-          lines.push(pc.dim("  hint: retry with --mode advanced"));
-        }
-
-        // One push per line: a page can have more lines than a call takes arguments.
-        for (const l of formatHtml(item.html, full, htmlRequested)) lines.push(l);
+    if (item.status === "failed") {
+      lines.push(pc.red(`  failed: ${line(item.error_message) || "(unknown error)"}`));
+      // resolved_mode is absent on failure, so only the requested mode can rule it out.
+      if (requestedMode !== "advanced") lines.push(pc.dim("  hint: retry with --mode advanced"));
+    } else {
+      // Dim metadata line: category / page_structure
+      const catPrimary = line(item.category?.primary);
+      const structPrimary = line(item.page_structure?.primary);
+      if (catPrimary || structPrimary) {
+        const parts = [catPrimary, structPrimary].filter(Boolean).join(" / ");
+        lines.push(pc.dim(`  ${parts}`));
       }
 
-      return lines.join("\n");
-    });
+      // Title
+      if (line(item.title)) lines.push(`  ${line(item.title)}`);
+
+      // The mode actually used — may differ from the requested one.
+      if (line(item.resolved_mode)) lines.push(pc.dim(`  mode: ${line(item.resolved_mode)}`));
+
+      // Media identity: favicon (default) + cover image (with --images)
+      if (line(item.favicon)) lines.push(pc.dim(`  favicon: ${line(item.favicon)}`));
+      if (line(item.cover_image?.url)) lines.push(pc.dim(`  cover: ${line(item.cover_image?.url)}`));
+
+      // Snippet: prefer joined highlights, else truncated full_content
+      if (item.highlights && item.highlights.length > 0) {
+        lines.push(`  ${item.highlights.map((h) => printable(str(h))).join(" ")}`);
+      } else if (str(item.full_content)) {
+        const raw = str(item.full_content);
+        const snippet =
+          !full && raw.length > MAX_CONTENT ? raw.slice(0, MAX_CONTENT) + "…" : raw;
+        lines.push(`  ${printable(snippet)}`);
+      }
+
+      lines.push(...formatList("images", mediaUrls(item.images), full));
+      lines.push(...formatList("videos", mediaUrls(item.videos), full));
+      lines.push(...formatList("audio", mediaUrls(item.audio), full));
+      lines.push(...formatList("links", (item.links ?? []).map(formatLink), full));
+
+      // Standard can report "success" with only a page skeleton; advanced often recovers it.
+      if (
+        structPrimary === "No Main Content" &&
+        item.resolved_mode !== "advanced" &&
+        requestedMode !== "advanced"
+      ) {
+        lines.push(pc.dim("  hint: retry with --mode advanced"));
+      }
+
+      html = formatHtml(item.html, full, htmlRequested);
+    }
+
+    chunks.push((i ? "\n\n" : "") + lines.join("\n"));
+    if (html.length) chunks.push("\n" + html.join("\n"));
+  });
 
   // `meta` is top-level in the envelope (a sibling of `data`), not inside it.
   const footer = formatFooter((data as any)?.meta);
-  if (footer) blocks.push(footer);
-  return blocks.join("\n\n");
+  if (footer) chunks.push("\n\n" + footer);
+  return chunks;
 }
