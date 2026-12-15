@@ -153,6 +153,20 @@ describe("extract command", () => {
     expect(body.include_html).toEqual({});
   });
 
+  // Proves the command passes --html down to the renderer, not just to the request.
+  it("reports a missing HTML in pretty mode only with --html", async () => {
+    // Two runs, so each needs a fresh Response body.
+    fetchSpy.mockImplementation(async () =>
+      jsonResponse({ data: { results: [{ url: "https://x.com", status: "success", title: "T" }] }, code: 0 }),
+    );
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://x.com", "--html", "--pretty", "--api-key", "k"]);
+    expect(writeSpy.mock.calls.map((c) => String(c[0])).join("")).toContain("html: not returned");
+    writeSpy.mockClear();
+    await makeProgram().parseAsync(["node", "octen", "extract", "https://x.com", "--pretty", "--api-key", "k"]);
+    expect(writeSpy.mock.calls.map((c) => String(c[0])).join("")).not.toMatch(/^\s*html/m);
+  });
+
   it("passes html.content through --json untouched", async () => {
     // Longer than the 500-char pretty cap, with quotes, newlines and ESC.
     const html = `<html><head><title>"Q" \u001b[2J</title></head>\n<body>${"x".repeat(600)}</body></html>`;

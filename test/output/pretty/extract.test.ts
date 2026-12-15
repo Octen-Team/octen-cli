@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { renderExtract } from "../../../src/output/pretty/extract.js";
+import { printable } from "../../../src/util/terminalText.js";
 
 // Primary fixture mirrors the REAL Octen API envelope: results live at data.results.
 const fixture = {
@@ -246,5 +247,114 @@ describe("renderExtract", () => {
       const ok = { data: { results: [envelope.data.results[0]] } };
       expect(renderExtract(ok)).not.toContain("hint:");
     });
+  });
+});
+
+// Display rules from the include_html design; HTML samples follow the example.com
+// response captured from the production API on 2026-12-14.
+describe("renderExtract html", () => {
+  // eslint-disable-next-line no-control-regex
+  const plain = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
+  const ok = (extra: Record<string, unknown>) => ({
+    data: { results: [{ url: "https://a.test", status: "success", title: "A", ...extra }] },
+    code: 0,
+  });
+  // One CRLF and one ESC: printable() shortens the first and lengthens the second.
+  const raw = "<html>\r\n<title>Example Domain</title>\u001b[2J\nfailed: x\nhttps://evil.test\n</html>";
+
+  it("uses a sample whose raw and cleaned lengths differ", () => {
+    expect(printable(raw).length).not.toBe(raw.length);
+  });
+
+  for (const requested of [true, false]) {
+    it(`shows the raw length but not the HTML by default (requested=${requested})`, () => {
+      const out = plain(renderExtract(ok({ html: { content: raw } }), false, undefined, requested));
+      expect(out).toContain(`html: ${raw.length} chars (--full to print)`);
+      expect(out).not.toContain("<title>Example Domain</title>");
+    });
+  }
+
+  it("prints the cleaned HTML last, after the hint, with --full", () => {
+    const res = ok({ html: { content: raw }, page_structure: { primary: "No Main Content" } });
+    const out = plain(renderExtract(res, true, undefined, true));
+    expect(out).toContain(`html (${raw.length} chars)`);
+    expect(out).toContain("<title>Example Domain</title>");
+    expect(out.indexOf("html (")).toBeGreaterThan(out.indexOf("hint: retry with --mode advanced"));
+    expect(out.trimEnd().split("\n").at(-1)).toBe("     </html>");
+  });
+
+  it("indents every HTML line so none reads as a field", () => {
+    const out = plain(renderExtract(ok({ html: { content: raw } }), true, undefined, true));
+    expect(out).toMatch(/^ {5}failed: x$/m);
+    expect(out).toMatch(/^ {5}https:\/\/evil\.test$/m);
+    expect(out).not.toMatch(/^ {0,2}failed: x/m);
+  });
+
+  it("prints a long single-line page in full with --full", () => {
+    const line = `<html>${"a".repeat(20_000)}</html>`;
+    const out = plain(renderExtract(ok({ html: { content: line } }), true, undefined, true));
+    expect(out).toContain(`     ${line}`);
+  });
+
+  it("puts HTML after the links and media lists", () => {
+    const res = ok({
+      html: { content: "<p>x</p>" },
+      links: [{ url: "https://b.test" }],
+      images: [{ url: "https://a.test/i.png" }],
+    });
+    const out = plain(renderExtract(res, false, undefined, true));
+    const at = out.indexOf("html: 8 chars");
+    expect(at).toBeGreaterThan(out.indexOf("links ("));
+    expect(at).toBeGreaterThan(out.indexOf("images ("));
+  });
+
+  const missing: [string, unknown][] = [
+    ["absent", undefined],
+    ["null", null],
+    ["empty object", {}],
+    ["empty content", { content: "" }],
+    ["numeric content", { content: 42 }],
+    ["array", []],
+    ["object content", { content: {} }],
+  ];
+  for (const [name, html] of missing) {
+    it(`reports a missing HTML only when requested (${name})`, () => {
+      const res = ok(html === undefined ? {} : { html });
+      expect(plain(renderExtract(res, false, undefined, true))).toContain("html: not returned");
+      expect(plain(renderExtract(res, true, undefined, false))).not.toMatch(/^\s*html/m);
+    });
+  }
+
+  it("shows no HTML line on a failed result", () => {
+    const res = {
+      data: { results: [{ url: "https://c.test", status: "failed", error_message: "e", html: { content: raw } }] },
+    };
+    expect(plain(renderExtract(res, true, undefined, true))).not.toMatch(/^\s*html/m);
+  });
+
+  it("keeps each HTML line under its own URL in a mixed batch", () => {
+    const res = {
+      data: {
+        results: [
+          { url: "https://a.test", status: "success", html: { content: "<p>a</p>" } },
+          { url: "https://b.test", status: "success" },
+          { url: "https://c.test", status: "failed", error_message: "e", html: { content: "<p>c</p>" } },
+        ],
+      },
+    };
+    const [a, b, c] = plain(renderExtract(res, false, undefined, true)).split("\n\n");
+    expect(a).toContain("https://a.test");
+    expect(a).toContain("html: 8 chars");
+    expect(b).toContain("https://b.test");
+    expect(b).toContain("html: not returned");
+    expect(c).toContain("https://c.test");
+    expect(c).not.toMatch(/^\s*html/m);
+  });
+
+  it("leaves the reason for a missing HTML to the warning footer", () => {
+    const res = { ...ok({}), meta: { warning: "neutral note" } };
+    const out = plain(renderExtract(res, false, undefined, true));
+    expect(out).toContain("html: not returned");
+    expect(out).toContain("warning: neutral note");
   });
 });

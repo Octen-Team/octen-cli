@@ -1,5 +1,6 @@
 import pc from "picocolors";
 import type { ExtractItem, ExtractLink, ExtractMeta } from "../../api/extract.js";
+import { printable } from "../../util/terminalText.js";
 
 const MAX_CONTENT = 500;
 /** Links and media lists are capped like content: first N entries unless --full. */
@@ -23,6 +24,23 @@ function formatLink(l: ExtractLink): string {
 
 const mediaUrls = (list?: { url?: string }[]): string[] =>
   (list ?? []).map((m) => m.url).filter((u): u is string => !!u);
+
+/**
+ * The HTML section, last in a successful result. The count is the raw length;
+ * the body is cleaned and indented so page markup cannot drive the terminal or pass for a field.
+ */
+function formatHtml(html: unknown, full: boolean, htmlRequested: boolean): string[] {
+  const content =
+    html && typeof html === "object" ? (html as { content?: unknown }).content : undefined;
+  if (typeof content !== "string" || content === "") {
+    return htmlRequested ? [pc.dim("  html: not returned")] : [];
+  }
+  if (!full) return [pc.dim(`  html: ${content.length} chars (--full to print)`)];
+  return [
+    pc.dim(`  html (${content.length} chars)`),
+    ...printable(content).split("\n").map((l) => `     ${pc.dim(l)}`),
+  ];
+}
 
 /** Footer from the top-level `meta`: counts, billing by mode, and any warning. */
 function formatFooter(meta: ExtractMeta | undefined): string | undefined {
@@ -123,6 +141,8 @@ export function renderExtract(data: any, full = false, requestedMode?: string, h
         ) {
           lines.push(pc.dim("  hint: retry with --mode advanced"));
         }
+
+        lines.push(...formatHtml(item.html, full, htmlRequested));
       }
 
       return lines.join("\n");
