@@ -385,6 +385,7 @@ describe("renderExtract with a hostile or malformed response", () => {
           audio: [{ url: bad("https://a.test/a.mp3") }],
           links: [{ url: bad("https://b.test/"), anchor_text: bad("anchor") }],
           highlights: [bad("hl one"), bad("hl two")],
+          html: { content: bad("<p>page</p>") },
         },
         { url: "https://c.test/", status: "success", full_content: bad("Body") },
         { url: "https://d.test/", status: "failed", error_message: bad("Err") },
@@ -406,6 +407,7 @@ describe("renderExtract with a hostile or malformed response", () => {
       const out = renderExtract(hostile, full, undefined, true);
       assertClean(out);
       // Every field's text still reaches the screen.
+      if (full) expect(plain(out)).toContain("<p>page</p>");
       for (const s of ["Title", "Cat", "Struct", "f.ico", "c.png", "i.png", "v.mp4", "a.mp3", "anchor", "hl two", "Body", "Err", "warn"]) {
         expect(plain(out)).toContain(s);
       }
