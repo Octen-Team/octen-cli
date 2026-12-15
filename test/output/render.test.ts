@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { chooseMode, emit } from "../../src/output/render.js";
+import { chooseMode, emitChunks } from "../../src/output/render.js";
 
 describe("chooseMode", () => {
   it("forces json when --json", () => expect(chooseMode({ json: true }, true)).toBe("json"));
@@ -8,19 +8,40 @@ describe("chooseMode", () => {
   it("json when piped by default", () => expect(chooseMode({}, false)).toBe("json"));
 });
 
-describe("emit", () => {
+describe("emitChunks", () => {
   afterEach(() => vi.restoreAllMocks());
 
   // A batch of large pages can exceed the longest string Node allows, so chunks are never joined.
-  it("writes a chunked pretty output one chunk at a time", () => {
+  it("writes each chunk as it is produced, then a newline", async () => {
     const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-    emit({}, "pretty", () => ["first", "second"]);
+    await emitChunks({}, "pretty", () => ["first", "second"]);
     expect(write.mock.calls.map((c) => c[0])).toEqual(["first", "second", "\n"]);
   });
 
-  it("writes a string pretty output as before", () => {
+  // A slow pipe must not make the whole output queue up in memory.
+  it("waits for stdout to drain before producing the next chunk", async () => {
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => false);
+    const produced: string[] = [];
+    function* chunks() {
+      produced.push("a");
+      yield "a";
+      produced.push("b");
+      yield "b";
+    }
+    const done = emitChunks({}, "pretty", chunks);
+    await new Promise((r) => setImmediate(r));
+    expect(produced).toEqual(["a"]);
+    process.stdout.emit("drain");
+    await new Promise((r) => setImmediate(r));
+    expect(produced).toEqual(["a", "b"]);
+    process.stdout.emit("drain");
+    await done;
+    expect(write.mock.calls.map((c) => c[0])).toEqual(["a", "b", "\n"]);
+  });
+
+  it("writes JSON unchanged in json mode", async () => {
     const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-    emit({}, "pretty", () => "whole");
-    expect(write.mock.calls.map((c) => c[0]).join("")).toBe("whole\n");
+    await emitChunks({ a: 1 }, "json", () => ["unused"]);
+    expect(write.mock.calls.map((c) => c[0]).join("")).toBe(JSON.stringify({ a: 1 }, null, 2) + "\n");
   });
 });

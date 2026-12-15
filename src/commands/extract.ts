@@ -6,7 +6,7 @@ import {
   type ExtractEnvelope,
   type ExtractOpts,
 } from "../api/extract.js";
-import { chooseMode, emit } from "../output/render.js";
+import { chooseMode, emitChunks } from "../output/render.js";
 import { renderExtractChunks } from "../output/pretty/extract.js";
 import { makeClient, parseIntOpt, parseLinkScopeOpt } from "./utils.js";
 
@@ -37,6 +37,6 @@ export function registerExtract(program: Command) {
         req,
         extractClientTimeoutMs(opts.fetchTimeout),
       );
-      emit(res, chooseMode(g, process.stdout.isTTY ?? false), (d) => renderExtractChunks(d, opts.full, opts.mode, opts.html === true));
+      await emitChunks(res, chooseMode(g, process.stdout.isTTY ?? false), (d) => renderExtractChunks(d, opts.full, opts.mode, opts.html === true));
     });
 }

@@ -475,15 +475,26 @@ describe("renderExtractChunks", () => {
 
   it("joins to exactly the single-string output", () => {
     for (const full of [false, true])
-      expect(renderExtractChunks(data, full, undefined, true).join("")).toBe(renderExtract(data, full, undefined, true));
-    expect(renderExtractChunks({}).join("")).toBe(renderExtract({}));
+      expect(Array.from(renderExtractChunks(data, full, undefined, true)).join("")).toBe(renderExtract(data, full, undefined, true));
+    expect(Array.from(renderExtractChunks({})).join("")).toBe(renderExtract({}));
   });
 
   it("keeps each page's full HTML in its own chunk", () => {
-    const chunks = renderExtractChunks(data, true, undefined, true);
+    const chunks = Array.from(renderExtractChunks(data, true, undefined, true));
     const withA = chunks.filter((c) => c.includes("<p>a</p>"));
     expect(withA).toHaveLength(1);
     expect(withA[0]).not.toContain("<p>c</p>");
     expect(withA[0]).not.toContain("https://a.test");
+  });
+
+  // A long page is split into bounded chunks, never formatted all at once.
+  it("splits a long page's HTML into chunks of at most 1000 lines", () => {
+    const content = Array.from({ length: 2500 }, (_, i) => `<p>${i}</p>`).join("\n");
+    const big = { data: { results: [{ url: "https://a.test", status: "success", html: { content } }] } };
+    const chunks = Array.from(renderExtractChunks(big, true, undefined, true));
+    const body = chunks.filter((c) => c.includes("<p>"));
+    expect(body).toHaveLength(3);
+    for (const c of body) expect(c.split("\n").filter(Boolean).length).toBeLessThanOrEqual(1000);
+    expect(chunks.join("")).toBe(renderExtract(big, true, undefined, true));
   });
 });

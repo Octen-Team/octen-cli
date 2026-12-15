@@ -30,21 +30,38 @@ function formatLink(l: ExtractLink): string {
 const mediaUrls = (list?: { url?: string }[]): string[] =>
   (list ?? []).map((m) => line(m.url)).filter((u) => !!u);
 
+/** Lines of `--full` HTML per chunk, so a large page is never held formatted all at once. */
+const HTML_BATCH = 1000;
+
 /**
  * The HTML section, last in a successful result. The count is the raw length;
  * the body is cleaned and indented so page markup cannot drive the terminal or pass for a field.
  */
-function formatHtml(html: unknown, full: boolean, htmlRequested: boolean): string[] {
+function* formatHtml(html: unknown, full: boolean, htmlRequested: boolean): Generator<string> {
   const content =
     html && typeof html === "object" ? (html as { content?: unknown }).content : undefined;
   if (typeof content !== "string" || content === "") {
-    return htmlRequested ? [pc.dim("  html: not returned")] : [];
+    if (htmlRequested) yield pc.dim("  html: not returned");
+    return;
   }
-  if (!full) return [pc.dim(`  html: ${content.length} chars (--full to print)`)];
-  return [
-    pc.dim(`  html (${content.length} chars)`),
-    ...printable(content).split("\n").map((l) => `     ${pc.dim(l)}`),
-  ];
+  if (!full) {
+    yield pc.dim(`  html: ${content.length} chars (--full to print)`);
+    return;
+  }
+  yield pc.dim(`  html (${content.length} chars)`);
+  const text = printable(content);
+  let batch: string[] = [];
+  for (let start = 0; start <= text.length; ) {
+    let end = text.indexOf("\n", start);
+    if (end < 0) end = text.length;
+    batch.push(`     ${pc.dim(text.slice(start, end))}`);
+    if (batch.length === HTML_BATCH) {
+      yield batch.join("\n");
+      batch = [];
+    }
+    start = end + 1;
+  }
+  if (batch.length) yield batch.join("\n");
 }
 
 /** Footer from the top-level `meta`: counts, billing by mode, and any warning. */
@@ -69,19 +86,19 @@ function formatFooter(meta: ExtractMeta | undefined): string | undefined {
  * @param htmlRequested whether `--html` was passed; only then is a missing HTML reported.
  */
 export function renderExtract(data: any, full = false, requestedMode?: string, htmlRequested = false): string {
-  return renderExtractChunks(data, full, requestedMode, htmlRequested).join("");
+  return Array.from(renderExtractChunks(data, full, requestedMode, htmlRequested)).join("");
 }
 
 /**
- * The same output as `renderExtract`, in chunks: each result's header and its HTML
- * are separate, so `--full` on a batch of large pages never has to fit in one string.
+ * The same output as `renderExtract`, produced lazily in chunks: headers and HTML batches
+ * are separate, so `--full` on a batch of large pages is never held in memory all at once.
  */
-export function renderExtractChunks(
+export function* renderExtractChunks(
   data: any,
   full = false,
   requestedMode?: string,
   htmlRequested = false,
-): string[] {
+): Generator<string> {
   // The Octen API wraps the payload in an envelope: { data: { results }, code, msg, ... }.
   // Unwrap to the inner body only when `data.data` is a non-array object (the real
   // API shape); fall back to the raw object otherwise so un-enveloped inputs still work.
@@ -101,15 +118,16 @@ export function renderExtractChunks(
     const code = (data as any)?.code;
     const msg = (data as any)?.msg;
     if (code != null && code !== 0 && msg) {
-      return [pc.red(`error: ${printableLine(String(msg))}`)];
+      yield pc.red(`error: ${printableLine(String(msg))}`);
+      return;
     }
-    return [pc.dim("No results.")];
+    yield pc.dim("No results.");
+    return;
   }
 
-  const chunks: string[] = [];
-  items.forEach((item, i) => {
+  for (const [i, item] of items.entries()) {
     const lines: string[] = [];
-    let html: string[] = [];
+    let html: Iterable<string> = [];
 
     // Bold URL header
     lines.push(pc.bold(line(item.url)));
@@ -164,12 +182,11 @@ export function renderExtractChunks(
       html = formatHtml(item.html, full, htmlRequested);
     }
 
-    chunks.push((i ? "\n\n" : "") + lines.join("\n"));
-    if (html.length) chunks.push("\n" + html.join("\n"));
-  });
+    yield (i ? "\n\n" : "") + lines.join("\n");
+    for (const part of html) yield "\n" + part;
+  }
 
   // `meta` is top-level in the envelope (a sibling of `data`), not inside it.
   const footer = formatFooter((data as any)?.meta);
-  if (footer) chunks.push("\n\n" + footer);
-  return chunks;
+  if (footer) yield "\n\n" + footer;
 }
