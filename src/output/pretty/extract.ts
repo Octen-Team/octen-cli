@@ -43,8 +43,9 @@ function formatFooter(meta: ExtractMeta | undefined): string | undefined {
 /**
  * @param requestedMode the `--mode` the caller asked for, if any. Used only to
  * decide whether suggesting `--mode advanced` would be news to them.
+ * @param htmlRequested whether `--html` was passed; only then is a missing HTML reported.
  */
-export function renderExtract(data: any, full = false, requestedMode?: string): string {
+export function renderExtract(data: any, full = false, requestedMode?: string, htmlRequested = false): string {
   // The Octen API wraps the payload in an envelope: { data: { results }, code, msg, ... }.
   // Unwrap to the inner body only when `data.data` is a non-array object (the real
   // API shape); fall back to the raw object otherwise so un-enveloped inputs still work.

@@ -143,6 +143,30 @@ describe("extract command", () => {
     const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
     expect(body).not.toHaveProperty("mode");
     expect(body).not.toHaveProperty("include_links");
+    expect(body).not.toHaveProperty("include_html");
+  });
+
+  it("sends include_html {} for --html", async () => {
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://x.com", "--html", "--json", "--api-key", "k"]);
+    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.include_html).toEqual({});
+  });
+
+  it("passes html.content through --json untouched", async () => {
+    // Longer than the 500-char pretty cap, with quotes, newlines and ESC.
+    const html = `<html><head><title>"Q" \u001b[2J</title></head>\n<body>${"x".repeat(600)}</body></html>`;
+    fetchSpy.mockResolvedValue(
+      jsonResponse({
+        data: { results: [{ url: "https://x.com", status: "success", html: { content: html } }] },
+        code: 0,
+        msg: "success",
+      }),
+    );
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://x.com", "--html", "--json", "--api-key", "k"]);
+    const captured = writeSpy.mock.calls.map((c) => String(c[0])).join("");
+    expect(JSON.parse(captured).data.results[0].html.content).toBe(html);
   });
 
   it("passes --mode to request body", async () => {

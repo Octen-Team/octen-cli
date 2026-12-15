@@ -34,6 +34,8 @@ export interface ExtractItem {
   videos?: { url?: string }[];
   audio?: { url?: string }[];
   links?: ExtractLink[];
+  /** Only when include_html was requested, the result succeeded and the page is HTML. */
+  html?: { content?: unknown };
   error_message?: string;
 }
 
@@ -80,6 +82,7 @@ export interface ExtractOpts {
   /** `--links` alone is `true` (server defaults); `--links <scope>` is the scope string. */
   links?: boolean | string;
   maxLinks?: number;
+  html?: boolean;
 }
 
 /**
@@ -177,6 +180,8 @@ export function buildExtractRequest(urls: string[], o: ExtractOpts): Record<stri
     if (o.maxLinks != null) includeLinks.max_links = o.maxLinks;
     req.include_links = includeLinks;
   }
+  // An object, not a boolean: `{}` takes the default type, raw.
+  if (o.html) req.include_html = {};
 
   return req;
 }
