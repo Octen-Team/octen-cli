@@ -186,7 +186,7 @@ describe("extract command", () => {
     expect(writeSpy.mock.calls.map((c) => String(c[0])).join("")).toContain("html: not returned");
     writeSpy.mockClear();
     await makeProgram().parseAsync(["node", "octen", "extract", "https://x.com", "--pretty", "--api-key", "k"]);
-    expect(writeSpy.mock.calls.map((c) => String(c[0])).join("")).not.toMatch(/^\s*html/m);
+    expect(writeSpy.mock.calls.map((c) => String(c[0])).join("")).not.toContain("html");
   });
 
   it("passes html.content through --json untouched", async () => {

@@ -465,7 +465,7 @@ describe("renderExtractChunks", () => {
   const data = {
     data: {
       results: [
-        { url: "https://a.test", status: "success", title: "A", html: { content: "<p>a</p>\n<p>a2</p>" } },
+        { url: "https://a.test", status: "success", title: "A", html: { content: "<p>a</p>\r\n<p>a2</p>\n" } },
         { url: "https://b.test", status: "failed", error_message: "boom" },
         { url: "https://c.test", status: "success", title: "C", html: { content: "<p>c</p>" } },
       ],
@@ -473,10 +473,24 @@ describe("renderExtractChunks", () => {
     meta: { usage: { total_urls: 3, successful_urls: 2, successful_by_mode: { standard_urls: 2, advanced_urls: 0 } } },
   };
 
-  it("joins to exactly the single-string output", () => {
-    for (const full of [false, true])
-      expect(Array.from(renderExtractChunks(data, full, undefined, true)).join("")).toBe(renderExtract(data, full, undefined, true));
-    expect(Array.from(renderExtractChunks({})).join("")).toBe(renderExtract({}));
+  const plain = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
+  const joined = (d: unknown, full = false) => plain(Array.from(renderExtractChunks(d, full, undefined, true)).join(""));
+
+  // Golden output checked line by line: CRLF becomes a line break, a trailing newline an empty line.
+  it("renders a mixed batch exactly", () => {
+    expect(joined(data, true)).toBe(
+      "https://a.test\n  A\n  html (20 chars)\n     <p>a</p>\n     <p>a2</p>\n     \n\n" +
+        "https://b.test\n  failed: boom\n  hint: retry with --mode advanced\n\n" +
+        "https://c.test\n  C\n  html (8 chars)\n     <p>c</p>\n\n" +
+        "2/3 successful · billed: 2 standard, 0 advanced",
+    );
+    expect(joined(data)).toBe(
+      "https://a.test\n  A\n  html: 20 chars (--full to print)\n\n" +
+        "https://b.test\n  failed: boom\n  hint: retry with --mode advanced\n\n" +
+        "https://c.test\n  C\n  html: 8 chars (--full to print)\n\n" +
+        "2/3 successful · billed: 2 standard, 0 advanced",
+    );
+    expect(joined({})).toBe("No results.");
   });
 
   it("keeps each page's full HTML in its own chunk", () => {
@@ -488,13 +502,16 @@ describe("renderExtractChunks", () => {
   });
 
   // A long page is split into bounded chunks, never formatted all at once.
-  it("splits a long page's HTML into chunks of at most 1000 lines", () => {
-    const content = Array.from({ length: 2500 }, (_, i) => `<p>${i}</p>`).join("\n");
-    const big = { data: { results: [{ url: "https://a.test", status: "success", html: { content } }] } };
-    const chunks = Array.from(renderExtractChunks(big, true, undefined, true));
-    const body = chunks.filter((c) => c.includes("<p>"));
-    expect(body).toHaveLength(3);
-    for (const c of body) expect(c.split("\n").filter(Boolean).length).toBeLessThanOrEqual(1000);
-    expect(chunks.join("")).toBe(renderExtract(big, true, undefined, true));
-  });
+  for (const [lines, batches] of [[2500, 3], [2000, 2]] as const) {
+    it(`splits a ${lines}-line page into ${batches} chunks of at most 1000 lines, losing no line`, () => {
+      const content = Array.from({ length: lines }, (_, i) => `<p>${i}</p>`).join("\n");
+      const big = { data: { results: [{ url: "https://a.test", status: "success", html: { content } }] } };
+      const chunks = Array.from(renderExtractChunks(big, true, undefined, true));
+      const body = chunks.filter((c) => c.includes("<p>"));
+      expect(body).toHaveLength(batches);
+      for (const c of body) expect(c.split("\n").filter(Boolean).length).toBeLessThanOrEqual(1000);
+      const out = plain(chunks.join("")).split("\n");
+      expect(out.slice(out.indexOf(`  html (${content.length} chars)`) + 1)).toEqual(content.split("\n").map((l) => `     ${l}`));
+    });
+  }
 });
