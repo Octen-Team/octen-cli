@@ -135,6 +135,8 @@ export class OctenClient {
           try {
             payload = await res.json();
           } catch {
+            // Our timer can fire while a large body is still downloading.
+            if (ac.signal.aborted) throw new OctenTimeoutError("request timed out");
             throw new OctenAPIError(MALFORMED_SUCCESS, res.status);
           }
           return this.validateSuccessPayload(payload, res.status) as T;
@@ -150,7 +152,7 @@ export class OctenClient {
         if (res.status === 401) throw new OctenAuthError(msg);
         throw new OctenAPIError(msg, res.status, errBody);
       } catch (e) {
-        if (e instanceof OctenAPIError || e instanceof OctenAuthError) throw e;
+        if (e instanceof OctenAPIError || e instanceof OctenAuthError || e instanceof OctenTimeoutError) throw e;
         if ((e as Error).name === "AbortError") throw new OctenTimeoutError("request timed out");
         lastErr = e;
         if (attempt < this.maxRetries) { await sleep(this.retryBaseMs * 2 ** attempt); continue; }

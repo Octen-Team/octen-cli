@@ -348,33 +348,62 @@ describe("OctenClient Retry-After handling", () => {
   });
 });
 
-describe("OctenClient.stream body deadline", () => {
+/**
+ * A response whose body behaves like fetch's: it errors with an AbortError
+ * when the request signal aborts, and only carries what the test pushes.
+ */
+function abortableBody(init: RequestInit | undefined) {
+  const encoder = new TextEncoder();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c;
+      init?.signal?.addEventListener("abort", () => {
+        try {
+          controller.error(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        } catch {
+          /* already closed */
+        }
+      });
+    },
+  });
+  return {
+    response: new Response(body, { status: 200 }),
+    push: (text: string) => controller.enqueue(encoder.encode(text)),
+  };
+}
+
+describe("OctenClient.request body deadline", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  /**
-   * A response whose body behaves like fetch's: it errors with an AbortError
-   * when the request signal aborts, and only carries what the test pushes.
-   */
-  function abortableBody(init: RequestInit | undefined) {
-    const encoder = new TextEncoder();
-    let controller!: ReadableStreamDefaultController<Uint8Array>;
-    const body = new ReadableStream<Uint8Array>({
-      start(c) {
-        controller = c;
-        init?.signal?.addEventListener("abort", () => {
-          try {
-            controller.error(Object.assign(new Error("aborted"), { name: "AbortError" }));
-          } catch {
-            /* already closed */
-          }
-        });
-      },
-    });
-    return {
-      response: new Response(body, { status: 200 }),
-      push: (text: string) => controller.enqueue(encoder.encode(text)),
-    };
-  }
+  it("raises OctenTimeoutError without retrying when the body stalls after the headers", async () => {
+    vi.useFakeTimers();
+    try {
+      const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+        const feed = abortableBody(init as RequestInit);
+        feed.push('{"data":');
+        return feed.response;
+      });
+      const c = new OctenClient({ apiKey: "k", timeoutMs: 100, maxRetries: 3, retryBaseMs: 10 });
+      const pending = expect(c.request("/extract", {})).rejects.toBeInstanceOf(OctenTimeoutError);
+      await vi.advanceTimersByTimeAsync(1000);
+      await pending;
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports a 2xx body that is not JSON as malformed, without retrying", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response('{"data":', { status: 200 }));
+    const c = new OctenClient({ apiKey: "k", maxRetries: 3, retryBaseMs: 1 });
+    await expect(c.request("/extract", {})).rejects.toThrow(/empty or invalid JSON body/);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OctenClient.stream body deadline", () => {
+  beforeEach(() => vi.restoreAllMocks());
 
   it("raises OctenTimeoutError when the body stalls after the headers arrive", async () => {
     vi.useFakeTimers();
