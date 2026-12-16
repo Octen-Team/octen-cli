@@ -23,8 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `octen extract` no longer writes control characters from the response to the
-  terminal: page text is shown with escape sequences and carriage returns made
-  visible, as the search commands already do.
+  terminal: carriage returns become line breaks (a space in single-line fields
+  such as titles and URLs) and other control characters are shown as escapes,
+  as the search commands already do.
+- A request that times out while the response body is still downloading now
+  reports a timeout instead of an invalid JSON body, and is not retried.
 - The `octen chat` examples in the README and `--help` use a model that is
   currently served.
 
