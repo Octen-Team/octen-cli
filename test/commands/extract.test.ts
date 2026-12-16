@@ -143,6 +143,68 @@ describe("extract command", () => {
     const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
     expect(body).not.toHaveProperty("mode");
     expect(body).not.toHaveProperty("include_links");
+    expect(body).not.toHaveProperty("include_html");
+  });
+
+  it("sends include_html {} for --html", async () => {
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://x.com", "--html", "--json", "--api-key", "k"]);
+    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.include_html).toEqual({});
+  });
+
+  // Each page's HTML is written on its own, so a batch never has to fit in one string.
+  it("writes each page's full HTML in a separate chunk", async () => {
+    fetchSpy.mockImplementation(async () =>
+      jsonResponse({
+        data: {
+          results: [
+            { url: "https://a.test", status: "success", html: { content: "<p>page-a</p>" } },
+            { url: "https://b.test", status: "success", html: { content: "<p>page-b</p>" } },
+          ],
+        },
+        code: 0,
+        msg: "success",
+      }),
+    );
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://a.test", "https://b.test", "--html", "--full", "--pretty", "--api-key", "k"]);
+    const writes = writeSpy.mock.calls.map((c) => String(c[0]));
+    expect(writes.join("")).toContain("page-a");
+    expect(writes.join("")).toContain("page-b");
+    expect(writes.some((w) => w.includes("page-a") && w.includes("page-b"))).toBe(false);
+  });
+
+  // Proves the command passes --html down to the renderer, not just to the request.
+  it("reports a missing HTML in pretty mode only with --html", async () => {
+    // Two runs, so each needs a fresh Response body.
+    fetchSpy.mockImplementation(async () =>
+      jsonResponse({ data: { results: [{ url: "https://x.com", status: "success", title: "T" }] }, code: 0 }),
+    );
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://x.com", "--html", "--pretty", "--api-key", "k"]);
+    expect(writeSpy.mock.calls.map((c) => String(c[0])).join("")).toContain("html: not returned");
+    writeSpy.mockClear();
+    await makeProgram().parseAsync(["node", "octen", "extract", "https://x.com", "--pretty", "--api-key", "k"]);
+    const out = writeSpy.mock.calls.map((c) => String(c[0])).join("").replace(/\u001b\[[0-9;]*m/g, "");
+    expect(out).toMatch(/^https:\/\/x\.com$/m);
+    expect(out).not.toContain("html");
+  });
+
+  it("passes html.content through --json untouched", async () => {
+    // Longer than the 500-char pretty cap, with quotes, newlines and ESC.
+    const html = `<html><head><title>"Q" \u001b[2J</title></head>\n<body>${"x".repeat(600)}</body></html>`;
+    fetchSpy.mockResolvedValue(
+      jsonResponse({
+        data: { results: [{ url: "https://x.com", status: "success", html: { content: html } }] },
+        code: 0,
+        msg: "success",
+      }),
+    );
+    const prog = makeProgram();
+    await prog.parseAsync(["node", "octen", "extract", "https://x.com", "--html", "--json", "--api-key", "k"]);
+    const captured = writeSpy.mock.calls.map((c) => String(c[0])).join("");
+    expect(JSON.parse(captured).data.results[0].html.content).toBe(html);
   });
 
   it("passes --mode to request body", async () => {

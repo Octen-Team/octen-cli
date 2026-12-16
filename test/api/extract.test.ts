@@ -13,6 +13,16 @@ describe("buildExtractRequest", () => {
     expect(req).toEqual({ urls: ["https://example.com"] });
   });
 
+  // include_html is an object in the API reference; the server rejects `true` with 400.
+  it("sends include_html {} when html is set", () => {
+    const req = buildExtractRequest(["https://example.com"], { html: true });
+    expect(req.include_html).toEqual({});
+  });
+
+  it("does not send include_html unless html is set", () => {
+    expect(buildExtractRequest(["https://example.com"], { html: false })).not.toHaveProperty("include_html");
+  });
+
   it("rejects 0 urls", () => {
     expect(() => buildExtractRequest([], {})).toThrow(OctenValidationError);
   });

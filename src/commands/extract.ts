@@ -6,8 +6,8 @@ import {
   type ExtractEnvelope,
   type ExtractOpts,
 } from "../api/extract.js";
-import { chooseMode, emit } from "../output/render.js";
-import { renderExtract } from "../output/pretty/extract.js";
+import { chooseMode, emitChunks } from "../output/render.js";
+import { renderExtractChunks } from "../output/pretty/extract.js";
 import { makeClient, parseIntOpt, parseLinkScopeOpt } from "./utils.js";
 
 export function registerExtract(program: Command) {
@@ -25,7 +25,8 @@ export function registerExtract(program: Command) {
     .option("--mode <m>", "standard (default, fast/cheap) | advanced (hard sites, 2.5x) | auto (mixed batch)")
     .option("--links [scope]", "include page links; scope prefer_internal (default) | prefer_external", parseLinkScopeOpt("--links"))
     .option("--max-links <n>", "max links per page (1-1000, default 200); implies --links", parseIntOpt("--max-links"))
-    .option("--full", "print full page content, links and media untruncated (pretty mode)")
+    .option("--html", "include each page's raw HTML as fetched (up to 10MB per page)")
+    .option("--full", "print full page content, links, media and HTML untruncated (pretty mode)")
     .action(async (urls: string[], opts: ExtractOpts & { full?: boolean }, command: Command) => {
       const g = command.optsWithGlobals();
       const client = makeClient(g);
@@ -36,6 +37,6 @@ export function registerExtract(program: Command) {
         req,
         extractClientTimeoutMs(opts.fetchTimeout),
       );
-      emit(res, chooseMode(g, process.stdout.isTTY ?? false), (d) => renderExtract(d, opts.full, opts.mode));
+      await emitChunks(res, chooseMode(g, process.stdout.isTTY ?? false), (d) => renderExtractChunks(d, opts.full, opts.mode, opts.html === true));
     });
 }

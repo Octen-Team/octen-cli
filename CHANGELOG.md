@@ -5,6 +5,33 @@ All notable changes to the Octen CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] — 2026-12-15
+
+### Added
+
+- **`octen extract --html`** returns each page's raw HTML as fetched (sent as
+  `include_html`). The terminal view shows its length, or `not returned` when a
+  successful result has none; `--full` prints it, and `--json` keeps the
+  complete, unmodified `html.content`.
+
+### Changed
+
+- `octen extract --full` also prints the HTML.
+- The bundled skills are resynced from `octen-skills`: `octen-extract`
+  documents `include_html`.
+
+### Fixed
+
+- `octen extract` no longer writes control characters from the response to the
+  terminal: carriage returns become line breaks (a space in single-line fields
+  such as titles and URLs) and other control characters are shown as escapes,
+  as the search commands already do.
+- A request that times out while the response body is still downloading now
+  reports a timeout instead of an invalid JSON body; as before, it is not
+  retried.
+- The `octen chat` examples in the README and `--help` use a model that is
+  currently served.
+
 ## [0.16.0] — 2026-12-07
 
 Options are aligned with the [API reference](https://docs.octen.ai/api-reference):

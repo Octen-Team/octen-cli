@@ -410,9 +410,10 @@ Extract content from one or more URLs (1–20).
 octen extract https://example.com --query "pricing" --max-age 3600 --images
 octen extract https://www.reddit.com/r/programming --mode advanced --fetch-timeout 60
 octen extract https://docs.octen.ai --links prefer_internal --max-links 50
+octen extract https://example.com --html --json | jq -j '.data.results[0].html.content // empty' > page.html
 ```
 
-Options: `--query` (relevance hint), `--max-age <sec>` (cache age, 300–31536000), `--images` (also returns `cover_image` when present), `--videos`, `--audio`, `--format` (markdown|text), `--fetch-timeout <sec>` (per-URL, 1–60), `--mode <m>` (standard|advanced|auto), `--links [scope]` (prefer_internal|prefer_external), `--max-links <n>` (1–1000), `--full` (print full page content, links and media). The page favicon is returned by default when available.
+Options: `--query` (relevance hint), `--max-age <sec>` (cache age, 300–31536000), `--images` (also returns `cover_image` when present), `--videos`, `--audio`, `--format` (markdown|text), `--fetch-timeout <sec>` (per-URL, 1–60), `--mode <m>` (standard|advanced|auto), `--links [scope]` (prefer_internal|prefer_external), `--max-links <n>` (1–1000), `--html` (also returns each page's raw HTML), `--full` (print full page content, links, media and HTML). The page favicon is returned by default when available.
 
 **Choosing `--mode`.** When omitted the server uses `standard`; the CLI never sends a mode you did not ask for.
 
@@ -432,7 +433,9 @@ If a standard result failed or came back empty/skeletal (`page_structure.primary
 
 **Links.** `--links` returns each page's links (`url`, `anchor_text`, `is_external`) — use it to discover a site's pages or follow outbound references. A bare `--links` uses the server defaults; `--links prefer_internal` (the default) lists same-site links first, `--links prefer_external` lists links to other registered domains first, keeping page order within each group. `--max-links <n>` caps the count (1–1000, default 200) and implies `--links`. Because the scope is optional, put `--links` after the URLs or write `--links=<scope>`; if it would swallow a URL as its scope, the CLI stops with an error saying so.
 
-Pretty output truncates page content to ~500 chars and lists at most 10 links and 10 of each media type for readability; pass `--full` to print everything (or `--json` for the raw response).
+**HTML.** `--html` adds each page's HTML as fetched (`html.content`) to successful results for HTML pages, at most 10MB per page; longer HTML is truncated from the end. In the terminal, each result shows only the HTML's length (`html: 2241 chars`), or `html: not returned` when a successful result has none; `--full` prints it, cleaned for display. Piped output is JSON by default and always carries the complete HTML; for the unmodified `html.content`, use `--json` as in the example above.
+
+Pretty output truncates page content to ~500 chars, lists at most 10 links and 10 of each media type, and shows only the length of any HTML for readability; pass `--full` to print everything (or `--json` for the raw response).
 
 ---
 
