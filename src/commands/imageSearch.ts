@@ -21,6 +21,9 @@ export function registerImageSearch(program: Command) {
     .option("--include-domains <list>", "comma list", parseCsvOpt("--include-domains"))
     .option("--exclude-domains <list>", "comma list", parseCsvOpt("--exclude-domains"))
     .option("--safesearch <s>", "off|strict")
+    .option("--city <name>", "approximate user location: city")
+    .option("--region <name>", "approximate user location: state, province or region")
+    .option("--country <code>", "approximate user location: ISO 3166-1 alpha-2 code or country name")
     .action(async (queryArg: string[], opts: Record<string, any>, command: Command) => {
       const g = command.optsWithGlobals();
       const client = makeClient(g);
@@ -31,6 +34,9 @@ export function registerImageSearch(program: Command) {
         includeDomains: opts.includeDomains,
         excludeDomains: opts.excludeDomains,
         safesearch: opts.safesearch,
+        city: opts.city,
+        region: opts.region,
+        country: opts.country,
       };
       const req = buildImageSearchRequest(query, imageOpts);
       const res = await client.request<ImageSearchResponse>(ENDPOINTS.imageSearch, req);

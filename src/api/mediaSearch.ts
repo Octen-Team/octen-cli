@@ -5,7 +5,7 @@ import {
   SAFESEARCH_OPTIONS,
 } from "./constants.js";
 import { OctenValidationError } from "./errors.js";
-import { validateEnum, normalizeTimeBound, assertRange } from "./search.js";
+import { validateEnum, normalizeTimeBound, assertRange, buildUserLocation } from "./search.js";
 
 /** Max size of a local image read inline as base64. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -38,6 +38,9 @@ export interface ImageSearchOpts {
   includeDomains?: string[];
   excludeDomains?: string[];
   safesearch?: "off" | "strict";
+  city?: string;
+  region?: string;
+  country?: string;
 }
 
 /** A single image input for the /image-search endpoint. */
@@ -98,6 +101,7 @@ export function buildImageSearchRequest(
   put("count", o.count);
   put("include_domains", o.includeDomains); put("exclude_domains", o.excludeDomains);
   put("safesearch", o.safesearch);
+  put("user_location", buildUserLocation(o));
   return req;
 }
 

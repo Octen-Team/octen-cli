@@ -97,6 +97,18 @@ export interface SearchOpts {
   fullContent?: boolean;
   fullContentMaxTokens?: number;
   images?: boolean;
+  city?: string;
+  region?: string;
+  country?: string;
+}
+
+/**
+ * `user_location` from --city / --region / --country, in the shape `octen place` sends;
+ * undefined when none was given, so the body is unchanged.
+ */
+export function buildUserLocation(o: { city?: string; region?: string; country?: string }): Record<string, unknown> | undefined {
+  const loc = [["city", o.city], ["region", o.region], ["country", o.country]].filter(([, v]) => v != null);
+  return loc.length ? { type: "approximate", ...Object.fromEntries(loc) } : undefined;
 }
 
 /**
@@ -132,6 +144,7 @@ export function buildSearchOptions(o: SearchOpts): Record<string, unknown> {
   put("language", o.language);
   // No include_videos: the API reference documents it on /extract only.
   put("include_images", o.images);
+  put("user_location", buildUserLocation(o));
   if (o.highlight) opts.highlight = { enable: true, ...(o.highlightMaxTokens ? { max_tokens: o.highlightMaxTokens } : {}) };
   if (o.fullContent) opts.full_content = { enable: true, ...(o.fullContentMaxTokens ? { max_tokens: o.fullContentMaxTokens } : {}) };
   return opts;

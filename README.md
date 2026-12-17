@@ -292,9 +292,11 @@ octen search "latest LLM benchmarks" -n 10 --highlight --time-range week
 octen search "EU AI Act obligations for general-purpose models" -n 5 --result-type dynamic --highlight
 ```
 
-Options: `-n` (result count 1–100), `--result-type` (standard|dynamic), `--highlight` (+`--highlight-max-tokens`, 100–20000), `--time-range` (day|week|month|year or d|w|m|y), `--start-time`/`--end-time` (YYYY-MM-DD or ISO datetime), `--include-domains`, `--exclude-domains`, `--language` (comma-separated ISO 639-1 codes, e.g. `en,ja` — one of `ar de en es fr hi id it ja ko nl pl pt ru th tr vi zh`), `--full-content` (+`--full-content-max-tokens`, 100–100000), `--images`, `--format` (text|markdown), `--safesearch`.
+Options: `-n` (result count 1–100), `--result-type` (standard|dynamic), `--highlight` (+`--highlight-max-tokens`, 100–20000), `--time-range` (day|week|month|year or d|w|m|y), `--start-time`/`--end-time` (YYYY-MM-DD or ISO datetime), `--include-domains`, `--exclude-domains`, `--language` (comma-separated ISO 639-1 codes, e.g. `en,ja` — one of `ar de en es fr hi id it ja ko nl pl pt ru th tr vi zh`), `--full-content` (+`--full-content-max-tokens`, 100–100000), `--images`, `--format` (text|markdown), `--safesearch`, `--city`, `--region`, `--country`.
 
 `--result-type standard` (the default) returns results as the flags specify, and with `--highlight` the `--highlight-max-tokens` cap applies as given. With `dynamic`, only the relevant results come back, so `-n` is a maximum (fewer, possibly none, can come back), and Octen may adjust the highlight length per result. In the JSON output of `octen search`, `meta.result_type` echoes the value used.
+
+`--city`, `--region` (state, province or region) and `--country` (an ISO 3166-1 alpha-2 code or a country name) send the approximate location of the user as `user_location`, the same way `octen place` does. It is sent only when one of them is given.
 
 ---
 
@@ -379,7 +381,7 @@ octen broad-search "compare cloud GPU pricing across providers" --max-queries 5 
 octen broad-search "compare cloud GPU pricing across providers" --max-queries 5 -n 5 --result-type dynamic --highlight
 ```
 
-Options: `--max-queries` (decompose into up to N sub-queries, 1–30, default 5), plus all `octen search` flags (`-n/--count` per sub-query, `--result-type` (standard|dynamic, applied to every sub-query; the response does not echo it), `--highlight`, `--full-content`, `--time-range`, `--start-time`/`--end-time`, `--include-domains`/`--exclude-domains`, `--include-text`/`--exclude-text`, `--language`, `--images`, `--format`, `--safesearch`).
+Options: `--max-queries` (decompose into up to N sub-queries, 1–30, default 5), plus all `octen search` flags (`-n/--count` per sub-query, `--result-type` (standard|dynamic, applied to every sub-query; the response does not echo it), `--highlight`, `--full-content`, `--time-range`, `--start-time`/`--end-time`, `--include-domains`/`--exclude-domains`, `--include-text`/`--exclude-text`, `--language`, `--images`, `--format`, `--safesearch`, and `--city`/`--region`/`--country`, sent inside `search_options` and applied to every sub-query).
 
 ---
 
@@ -508,7 +510,7 @@ octen image-search --image ./car.png
 
 The endpoint takes exactly one input, so pass a query **or** `--image`, not both. `--image` accepts a public URL or a local file path (read inline as base64, max 5MB).
 
-Options: `--image <url|path>`, `-n` (result count 1–10), `--include-domains`, `--exclude-domains`, `--safesearch` (off|strict).
+Options: `--image <url|path>`, `-n` (result count 1–10), `--include-domains`, `--exclude-domains`, `--safesearch` (off|strict), `--city`, `--region`, `--country` (the approximate location of the user, as on `octen search`).
 
 Unlike `octen search` and `octen video-search`, this endpoint has no time filters.
 

@@ -29,6 +29,9 @@ export function registerBroadSearch(program: Command) {
     .option("--highlight").option("--highlight-max-tokens <n>", "max tokens per highlight", parseIntOpt("--highlight-max-tokens"))
     .option("--full-content").option("--full-content-max-tokens <n>", "max tokens per result", parseIntOpt("--full-content-max-tokens"))
     .option("--images")
+    .option("--city <name>", "approximate user location: city")
+    .option("--region <name>", "approximate user location: state, province or region")
+    .option("--country <code>", "approximate user location: ISO 3166-1 alpha-2 code or country name")
     .action(async (queryArg: string[] | string, opts: BroadSearchOpts, command: Command) => {
       const g = command.optsWithGlobals();
       const client = makeClient(g);
