@@ -21,7 +21,10 @@ export function registerSearch(program: Command) {
     .option("--language <list>", "ISO 639-1 codes, comma-separated, e.g. en,ja", parseCsvOpt("--language"))
     .option("--highlight").option("--highlight-max-tokens <n>", "max tokens per highlight", parseIntOpt("--highlight-max-tokens"))
     .option("--full-content").option("--full-content-max-tokens <n>", "max tokens per result", parseIntOpt("--full-content-max-tokens"))
-    .option("--images");
+    .option("--images")
+    .option("--city <name>", "approximate user location: city")
+    .option("--region <name>", "approximate user location: state, province or region")
+    .option("--country <code>", "approximate user location: ISO 3166-1 alpha-2 code or country name");
   cmd.option("--result-type <t>", "standard|dynamic");
 
   cmd.action(async (queryArg: string[] | string, opts: SearchOpts, command: Command) => {

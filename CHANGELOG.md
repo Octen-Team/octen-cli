@@ -5,6 +5,25 @@ All notable changes to the Octen CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.1] — 2026-12-18
+
+### Added
+
+- **`--city`, `--region` and `--country`** on `search`, `premier-search`,
+  `broad-search` and `image-search`: the approximate location of the user,
+  sent as `user_location` (`type: "approximate"` plus the flags given), the
+  same way `octen place` sends it. On `broad-search` it goes inside
+  `search_options` and applies to every sub-query. `--country` takes an
+  ISO 3166-1 alpha-2 code or a country name. Nothing is sent when none of the
+  three is given. This is not the `--country` flag removed in 0.5.4, which
+  sent a plain `country` field rather than `user_location`.
+
+### Changed
+
+- The bundled skills are resynced from `octen-skills`: `octen-search` and
+  `octen-image-search` document `user_location`, and `octen-web-search` notes
+  the octen-mcp version that adds it.
+
 ## [0.17.0] — 2026-12-15
 
 ### Added
