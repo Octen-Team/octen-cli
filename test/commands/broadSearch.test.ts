@@ -37,6 +37,17 @@ describe("broad-search command", () => {
     vi.restoreAllMocks();
   });
 
+  // The API defaults max_queries to 10; --help states it and the request leaves it out.
+  it("--help states the default of --max-queries, and an omitted value is not sent", async () => {
+    const prog = makeProgram();
+    const help = prog.commands[0].helpInformation().replace(/\s+/g, " ");
+    expect(help).toContain("decompose into up to N sub-queries (1-30; default 10)");
+    expect(help).not.toContain("broader coverage");
+
+    await prog.parseAsync(["node", "octen", "broad-search", "hi", "--json", "--api-key", "k"]);
+    expect(JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string)).toEqual({ query: "hi" });
+  });
+
   it("posts the query to /broad-search", async () => {
     const prog = makeProgram();
     await prog.parseAsync(["node", "octen", "broad-search", "hi", "--json", "--api-key", "k"]);

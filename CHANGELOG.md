@@ -5,6 +5,19 @@ All notable changes to the Octen CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.2] — 2026-12-23
+
+### Changed
+
+- **Broad Search** now decides how many sub-queries to run based on what the
+  question needs, up to 10 by default (previously 5). `/broad-search` returns up
+  to 10 results per sub-query by default (previously 5), and pages found by
+  several sub-queries are no longer repeated. To keep the previous limits, set
+  `max_queries` and `count` to 5. The command help and the README now state the
+  new `--max-queries` default. The CLI sends neither value unless you pass it.
+- The bundled skills are resynced from `octen-skills`: `octen-search` and
+  `octen-web-search` follow Broad Search's current defaults.
+
 ## [0.17.1] — 2026-12-18
 
 ### Added
