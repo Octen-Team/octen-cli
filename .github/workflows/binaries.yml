@@ -1,5 +1,11 @@
 name: Binaries
 
+# Releasing: a tag push publishes without a pause, so check the binaries first.
+# 1. Build all four locally with the pinned Bun, then run the ones you can and
+#    `codesign --verify` the macOS arm64 one.
+# 2. Run this workflow on main without a tag; its checksums must match yours.
+# 3. Push the tag, then compare the release's checksums with yours again.
+
 on:
   workflow_dispatch:
     inputs:
@@ -32,18 +38,20 @@ jobs:
         include:
           # Not a pinned image: GitHub retires them, and a retired one cancels
           # the job before it starts — v0.13.0 shipped no binaries that way.
-          - os: macos-latest
-            targets: "bun-darwin-arm64 bun-darwin-x64"
-            smoke: octen-darwin-arm64
+          # No Mac is needed: Bun cross-compiles, and signs the macOS arm64 binary.
           - os: ubuntu-latest
-            targets: "bun-linux-x64 bun-linux-arm64"
+            targets: "bun-darwin-arm64 bun-darwin-x64 bun-linux-x64 bun-linux-arm64"
             smoke: octen-linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.RELEASE_TAG || github.ref }}
+      # Pinned here, not in package.json: a rebuild checks out the tag's source.
+      # Upgrade Bun in its own change, after running the binaries it builds.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -77,6 +85,12 @@ jobs:
           chmod +x "dist-bin/$SMOKE"
           v=$("./dist-bin/$SMOKE" --version)
           echo "$v"
+          # A binary built without the CLI in it prints Bun's version and exits 0.
+          want=$(node -p "require('./package.json').version")
+          if [ "$v" != "$want" ]; then
+            echo "::error::$SMOKE --version printed '$v', expected '$want'"
+            exit 1
+          fi
           "./dist-bin/$SMOKE" completion bash | head -1
           # A manual rebuild of a tag before 0.15.0 has no monitor command.
           case "$v" in

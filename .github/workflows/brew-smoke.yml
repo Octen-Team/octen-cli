@@ -1,16 +1,26 @@
 name: Brew smoke
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner to install on. macOS runners can queue until the job is cancelled.
+        type: choice
+        options: [ubuntu-latest, macos-latest]
+        default: ubuntu-latest
 
 jobs:
   brew:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       # Skip the interactive third-party-tap trust prompt (Homebrew 6+).
       HOMEBREW_NO_REQUIRE_TAP_TRUST: "1"
     steps:
+      # The Ubuntu image ships Homebrew but leaves it off PATH.
+      - name: Put Homebrew on PATH
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
       - name: Install via the single fully-qualified command (auto-taps; no separate brew tap)
         run: brew install Octen-Team/tap/octen
       - name: Verify the installed binary
@@ -18,6 +28,8 @@ jobs:
           which octen
           octen --version
           octen completion zsh | head -1
+          # Fails unless the binary reports the formula's version.
+          brew test Octen-Team/tap/octen
       - name: Uninstall round-trip
         run: |
           brew uninstall octen
