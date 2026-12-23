@@ -231,6 +231,11 @@ describe("chat command", () => {
     ]);
   });
 
+  it("--help states the default of --search-max-queries", () => {
+    const help = makeProgram().commands[0].helpInformation().replace(/\s+/g, " ");
+    expect(help).toContain("octen_broad_search: max sub-queries (1-30, default 10)");
+  });
+
   it("--broad-search builds an octen_broad_search tool with max_queries", async () => {
     const mockResp = { choices: [{ message: { content: "hi" } }] };
     fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(mockResp));
